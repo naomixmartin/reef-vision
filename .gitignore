@@ -1,0 +1,17 @@
+# python
+.venv/
+__pycache__/
+*.pyc
+*.egg-info/
+.pytest_cache/
+
+# datasets and generated results
+data/
+outputs/
+
+# macos
+.DS_Store
+
+# editors
+.vscode/
+.idea/
