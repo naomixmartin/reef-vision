@@ -105,7 +105,7 @@ def compute_spfh(points: np.ndarray, normals: np.ndarray, neighbors: np.ndarray,
 
     return descriptors
 
-def compute_fpfh(spfh: np.ndarray, distances: np.ndarray, neighbors: np.ndarray, batch_size: int = 5000, distance_power: float = 1.0) -> np.ndarray:
+def compute_fpfh(spfh: np.ndarray, distances: np.ndarray, neighbors: np.ndarray, batch_size: int = 5000, distance_power: float = 2.0) -> np.ndarray:
     """Compute fast point feature histograms using weighted SPFH descriptors."""
     if distance_power <= 0:
         raise ValueError("Distance power must be positive")
@@ -142,7 +142,7 @@ def compute_fpfh(spfh: np.ndarray, distances: np.ndarray, neighbors: np.ndarray,
 
     return descriptors
 
-def extract_fpfh(points: np.ndarray, normals: np.ndarray, k: int = 30, batch_size: int = 5000, distance_power: float = 1.0) -> np.ndarray:
+def extract_fpfh(points: np.ndarray, normals: np.ndarray, k: int = 200, batch_size: int = 5000, distance_power: float = 2.0) -> np.ndarray:
     """Extract FPFH descriptors from a point cloud."""
     distances, neighbors = find_neighbors(points, k)
     spfh = compute_spfh(points, normals, neighbors, batch_size)
