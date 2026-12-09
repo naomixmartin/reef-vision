@@ -105,8 +105,11 @@ def compute_spfh(points: np.ndarray, normals: np.ndarray, neighbors: np.ndarray,
 
     return descriptors
 
-def compute_fpfh(spfh: np.ndarray, distances: np.ndarray, neighbors: np.ndarray, batch_size: int = 5000) -> np.ndarray:
+def compute_fpfh(spfh: np.ndarray, distances: np.ndarray, neighbors: np.ndarray, batch_size: int = 5000, distance_power: float = 1.0) -> np.ndarray:
     """Compute fast point feature histograms using weighted SPFH descriptors."""
+    if distance_power <= 0:
+        raise ValueError("Distance power must be positive")
+
     n_points, k = neighbors.shape
     descriptors = np.zeros_like(spfh)
 
@@ -124,8 +127,8 @@ def compute_fpfh(spfh: np.ndarray, distances: np.ndarray, neighbors: np.ndarray,
         # identify valid neighbors
         valid = (neighbor_distances > 1e-12) & nonempty[indices]
 
-        # calculate inverse-distance weights
-        weights = np.divide(1.0, neighbor_distances, out=np.zeros_like(neighbor_distances), where=valid)
+        # calculate distance-based weights
+        weights = np.divide(1.0, neighbor_distances ** distance_power, out=np.zeros_like(neighbor_distances), where=valid)
 
         # normalize weights
         totals = weights.sum(axis=1, keepdims=True)
@@ -139,10 +142,10 @@ def compute_fpfh(spfh: np.ndarray, distances: np.ndarray, neighbors: np.ndarray,
 
     return descriptors
 
-def extract_fpfh(points: np.ndarray, normals: np.ndarray, k: int = 30, batch_size: int = 5000) -> np.ndarray:
+def extract_fpfh(points: np.ndarray, normals: np.ndarray, k: int = 30, batch_size: int = 5000, distance_power: float = 1.0) -> np.ndarray:
     """Extract FPFH descriptors from a point cloud."""
     distances, neighbors = find_neighbors(points, k)
     spfh = compute_spfh(points, normals, neighbors, batch_size)
-    fpfh = compute_fpfh(spfh, distances, neighbors, batch_size)
+    fpfh = compute_fpfh(spfh, distances, neighbors, batch_size, distance_power)
 
     return fpfh
