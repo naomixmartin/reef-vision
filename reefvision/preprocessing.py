@@ -117,3 +117,34 @@ def orient_normals(points: np.ndarray, normals: np.ndarray, vertices: np.ndarray
     oriented[np.sum(normals * reference, axis=1) < 0] *= -1
 
     return oriented
+
+def preprocess_mesh(vertices: np.ndarray, triangles: np.ndarray,
+                    vertex_normals: np.ndarray, n_points: int = 500_000,
+                    voxel_size: float = 0.005, k: int = 10, seed: int = 42) -> dict:
+    """Convert a triangle mesh into a processed point cloud."""
+
+    # sample mesh surface
+    points = sample_surface(vertices, triangles, n_points, seed)
+
+    # downsample point cloud
+    points = voxel_downsample(points, voxel_size)
+
+    # estimate normals and surface variation
+    normals, variation = estimate_normals(points, k)
+
+    # correct normal orientations
+    normals = orient_normals(points, normals, vertices, vertex_normals)
+
+    # validate processed point cloud
+    assert points.shape == normals.shape
+    assert variation.shape == (len(points),)
+    assert np.isfinite(points).all()
+    assert np.isfinite(normals).all()
+    assert np.isfinite(variation).all()
+    assert np.allclose(np.linalg.norm(normals, axis=1), 1)
+
+    return {
+        "points": points,
+        "normals": normals,
+        "variation": variation,
+    }
