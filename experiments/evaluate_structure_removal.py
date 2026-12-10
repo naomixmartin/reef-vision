@@ -1,6 +1,8 @@
 import argparse
+import json
 from pathlib import Path
 from time import perf_counter
+
 import numpy as np
 from scipy.spatial.transform import Rotation
 
@@ -10,13 +12,13 @@ from reefvision.features import extract_fpfh
 from reefvision.matching import match_features
 from reefvision.registration import transform_points
 from reefvision.ransac import ransac_registration
-from reefvision.remove_structure import remove_geometry, select_removal_center
+from reefvision.remove_structure import remove_geometry, select_removal_centers
 
 from experiments.evaluate_registration import save_results
 
 
 ROOT = Path(__file__).resolve().parents[1]
-OUTPUT = ROOT / "outputs/experiments/structure_removal.csv"
+OUTPUT = ROOT / "outputs/experiments"
 
 MESH_PATHS = {
     2019: ROOT / "data/raw/C5/C52019.ply",
@@ -40,6 +42,7 @@ RANSAC_SEED = 42
 
 FRACTIONS = [0, 0.05, 0.10, 0.20, 0.30, 0.50]
 REMOVAL_SEEDS = [42, 123, 456]
+MIN_SEPARATION_RATIO = 0.25
 
 R_FORWARD = Rotation.from_euler("xyz", [15, 20, 30], degrees=True).as_matrix()
 T_FORWARD = np.array([0.5, -0.3, 0.2])
@@ -48,12 +51,16 @@ R_TRUE = R_FORWARD.T
 T_TRUE = -R_TRUE @ T_FORWARD
 
 
-def evaluate_removal(vertices, triangles, normals, target, target_features, year, fraction, center, removal_seed):
+def evaluate_removal(vertices, triangles, normals, target, target_features, year, fraction, centers, removal_seed):
     """Evaluate registration accuracy after localized geometry removal."""
     start = perf_counter()
 
-    # remove localized geometry
-    damaged = remove_geometry(vertices, triangles, normals, fraction, center=center)
+    # remove geometry around the selected centers
+    damaged = remove_geometry(vertices, triangles, normals, fraction, center=centers)
+
+    # verify surface area conservation
+    assert np.isclose(damaged["removed_area"] + damaged["retained_area"], damaged["original_area"])
+    assert np.isclose(damaged["region_areas"].sum(), damaged["removed_area"])
 
     # apply a known rigid transformation
     source_vertices = transform_points(damaged["vertices"], R_FORWARD, T_FORWARD)
@@ -82,15 +89,19 @@ def evaluate_removal(vertices, triangles, normals, target, target_features, year
         "reef": "C5",
         "year": year,
         "removal_seed": removal_seed,
+        "n_regions": len(centers),
         "target_fraction": fraction,
         "actual_fraction": damaged["actual_fraction"],
         "original_area": damaged["original_area"],
         "removed_area": damaged["removed_area"],
         "retained_area": damaged["retained_area"],
         "removal_radius": damaged["radius"],
-        "center_x": center[0],
-        "center_y": center[1],
-        "center_z": center[2],
+        "center_x": centers[0, 0],
+        "center_y": centers[0, 1],
+        "center_z": centers[0, 2],
+        "removal_centers": json.dumps(centers.tolist()),
+        "region_fractions": json.dumps(damaged["region_fractions"].tolist()),
+        "min_separation_ratio": MIN_SEPARATION_RATIO,
         "source_points": len(source["points"]),
         "target_points": len(target["points"]),
         "n_points": N_POINTS,
@@ -157,11 +168,16 @@ def evaluate_removal(vertices, triangles, normals, target, target_features, year
 
 def print_results(row):
     """Print registration recovery metrics."""
+    region_fractions = np.asarray(json.loads(row["region_fractions"])) * 100
+
     print("\n" + "=" * 60)
     print(f"Year: {row['year']}")
     print(f"Removal seed: {row['removal_seed']}")
+    print(f"Number of removal centers: {row['n_regions']}")
     print(f"Target removal: {row['target_fraction'] * 100:.2f}%")
     print(f"Actual removal: {row['actual_fraction'] * 100:.4f}%")
+    print(f"Removal by region (%): {np.round(region_fractions, 4)}")
+    print(f"Removal radius: {row['removal_radius']:.6f}")
     print(f"Source points: {row['source_points']:,}")
     print(f"Target points: {row['target_points']:,}")
     print(f"Registration returned transformation: {row['success']}")
@@ -183,10 +199,24 @@ def main():
     parser.add_argument("--years", type=int, nargs="+", choices=[2019, 2020, 2022], default=[2019, 2020, 2022])
     parser.add_argument("--fractions", type=float, nargs="+", default=FRACTIONS)
     parser.add_argument("--seeds", type=int, nargs="+", default=REMOVAL_SEEDS)
-    parser.add_argument("--output", type=Path, default=OUTPUT)
+    parser.add_argument("--n-regions", type=int, default=3)
+    parser.add_argument("--output", type=Path, default=None)
     args = parser.parse_args()
 
+    if args.n_regions < 1:
+        parser.error("--n-regions must be positive")
+
+    if any(not 0 <= fraction < 1 for fraction in args.fractions):
+        parser.error("Removal fractions must be in [0, 1)")
+
+    if args.output is None:
+        args.output = OUTPUT / f"structure_removal_{args.n_regions}_regions.csv"
+
     args.output.parent.mkdir(parents=True, exist_ok=True)
+
+    # prevent accidentally appending duplicate experiments
+    if args.output.exists():
+        raise FileExistsError(f"Output already exists: {args.output}")
 
     for year in args.years:
         print(f"\nPreparing reference mesh: C5 {year}")
@@ -205,15 +235,18 @@ def main():
         target_features = extract_fpfh(target["points"], target["normals"], k=FEATURE_K, distance_power=DISTANCE_POWER)
 
         for removal_seed in args.seeds:
-            center = select_removal_center(vertices, triangles, removal_seed)
+            centers = select_removal_centers(vertices, triangles, args.n_regions, removal_seed, MIN_SEPARATION_RATIO)
+
+            print(f"\nRemoval centers for seed {removal_seed}:")
+            print(centers)
 
             for fraction in sorted(args.fractions):
 
-                # the zero-removal control is identical across removal seeds
+                # skip redundant zero-removal controls
                 if fraction == 0 and removal_seed != args.seeds[0]:
                     continue
 
-                row = evaluate_removal(vertices, triangles, normals, target, target_features, year, fraction, center, removal_seed)
+                row = evaluate_removal(vertices, triangles, normals, target, target_features, year, fraction, centers, removal_seed)
                 print_results(row)
                 save_results(args.output, row)
 
