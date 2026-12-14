@@ -3,12 +3,26 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
+import matplotlib
+matplotlib.use("Agg")
 import matplotlib.pyplot as plt
+
+plt.rcdefaults()
+plt.rcParams.update({
+    "font.family": "DejaVu Sans",
+    "font.size": 11,
+    "axes.titlesize": 12,
+    "axes.labelsize": 11,
+    "figure.titlesize": 14,
+    "figure.dpi": 120,
+    "axes.spines.top": False,
+    "axes.spines.right": False
+})
 
 
 ROOT = Path(__file__).resolve().parents[1]
-INPUT = ROOT / "outputs/experiments/structure_removal.csv"
-OUTPUT = ROOT / "outputs/experiments/structure_removal_plots"
+INPUT = ROOT / "outputs/experiments/structure_removal/structure_removal_3_regions.csv"
+OUTPUT = ROOT / "outputs/experiments/structure_removal/structure_removal_plots"
 
 COLORS = {2019: "tab:blue", 2020: "tab:orange", 2022: "tab:green"}
 MARKERS = {2019: "o", 2020: "s", 2022: "^"}
@@ -172,10 +186,10 @@ def plot_removal_locations(data, output):
         ax.set_title(str(year), fontweight="bold")
         ax.set_xlabel("Surface area removed (%)")
         ax.set_xticks(sorted(subset["removal_pct"].unique()))
-        ax.set_ylim(bottom=0)
         ax.grid(alpha=0.2)
         ax.legend()
 
+    axes[0, 0].set_ylim(0, max(data["point_rmse"].max() * 1.1, 1e-9))
     axes[0, 0].set_ylabel("Point recovery RMSE")
 
     fig.suptitle("Registration sensitivity to removal location", fontsize=16, fontweight="bold")
@@ -268,12 +282,12 @@ def print_summary(data, summary):
         print(f"Inlier ratio: {worst['inlier_ratio']:.2f}%")
 
 
-def main():
+def main(argv=None):
     parser = argparse.ArgumentParser()
     parser.add_argument("--input", type=Path, default=INPUT)
     parser.add_argument("--output", type=Path, default=OUTPUT)
     parser.add_argument("--no-show", action="store_true")
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
 
     args.output.mkdir(parents=True, exist_ok=True)
 

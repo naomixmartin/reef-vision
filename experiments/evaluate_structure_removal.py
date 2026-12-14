@@ -14,11 +14,11 @@ from reefvision.registration import transform_points
 from reefvision.ransac import ransac_registration
 from reefvision.remove_structure import remove_geometry, select_removal_centers
 
-from experiments.evaluate_registration import save_results
+from experiments.evaluate_registration import ablation_load_original_frame_mesh, save_results
 
 
 ROOT = Path(__file__).resolve().parents[1]
-OUTPUT = ROOT / "outputs/experiments"
+OUTPUT = ROOT / "outputs/experiments/structure_removal"
 
 MESH_PATHS = {
     2019: ROOT / "data/raw/C5/C52019.ply",
@@ -221,7 +221,7 @@ def main():
     for year in args.years:
         print(f"\nPreparing reference mesh: C5 {year}")
 
-        mesh = load_mesh(MESH_PATHS[year])
+        mesh = ablation_load_original_frame_mesh(year, "isolated")
 
         if not mesh.has_vertex_normals():
             mesh.compute_vertex_normals()
@@ -251,6 +251,11 @@ def main():
                 save_results(args.output, row)
 
     print(f"\nResults saved to {args.output}")
+
+    # generate figures from the completed evaluation
+    from experiments.plot_structure_removal import main as plot_results
+
+    plot_results(["--input", str(args.output), "--output", str(args.output.parent / (args.output.stem + "_plots")), "--no-show"])
 
 
 if __name__ == "__main__":

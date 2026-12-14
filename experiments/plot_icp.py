@@ -3,12 +3,26 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
+import matplotlib
+matplotlib.use("Agg")
 import matplotlib.pyplot as plt
+
+plt.rcdefaults()
+plt.rcParams.update({
+    "font.family": "DejaVu Sans",
+    "font.size": 11,
+    "axes.titlesize": 12,
+    "axes.labelsize": 11,
+    "figure.titlesize": 14,
+    "figure.dpi": 120,
+    "axes.spines.top": False,
+    "axes.spines.right": False
+})
 
 
 ROOT = Path(__file__).resolve().parents[1]
-INPUT = ROOT / "outputs/experiments/icp_evaluation.csv"
-OUTPUT = ROOT / "outputs/experiments/icp_plots"
+INPUT = ROOT / "outputs/experiments/icp/icp_evaluation.csv"
+OUTPUT = ROOT / "outputs/experiments/icp/icp_plots"
 
 
 def load_results(path):
@@ -161,12 +175,12 @@ def print_summary(synthetic, temporal, data):
     print(f"Maximum ICP runtime: {data['icp_time'].max():.4f}s")
 
 
-def main():
+def main(argv=None):
     parser = argparse.ArgumentParser()
     parser.add_argument("--input", type=Path, default=INPUT)
     parser.add_argument("--output", type=Path, default=OUTPUT)
     parser.add_argument("--no-show", action="store_true")
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
 
     args.output.mkdir(parents=True, exist_ok=True)
 

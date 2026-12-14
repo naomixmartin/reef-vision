@@ -20,7 +20,7 @@ from reefvision.ransac import ransac_registration, evaluate_transform
 
 
 ROOT = Path(__file__).resolve().parents[1]
-OUTPUT = ROOT / "outputs/experiments"
+OUTPUT = ROOT / "outputs/experiments/registration"
 
 YEARS = [2019, 2020, 2022]
 PAIRS = [(2019, 2020), (2019, 2022), (2020, 2022)]
@@ -56,8 +56,8 @@ def load_cloud(year: int, voxel_size: float, normal_k: int) -> dict:
     key = (year, voxel_size, normal_k)
 
     if key not in CLOUD_CACHE:
-        path = ROOT / f"data/processed/C5/C5_{year}_n{N_POINTS}_v{voxel_size}_k{normal_k}_s42.npz"
-        CLOUD_CACHE[key] = load_point_cloud(path)
+        mesh = ablation_load_original_frame_mesh(year, "isolated")
+        CLOUD_CACHE[key] = preprocess_mesh(np.asarray(mesh.vertices), np.asarray(mesh.triangles), np.asarray(mesh.vertex_normals), N_POINTS, voxel_size, normal_k, SEED)
 
     return CLOUD_CACHE[key]
 
@@ -709,7 +709,7 @@ def run_recovery(year: int, args):
     print(f"\n{'=' * 60}")
     print(f"KNOWN TRANSFORMATION RECOVERY: {year}")
 
-    mesh = load_mesh(MESH_PATHS[year])
+    mesh = ablation_load_original_frame_mesh(year, "isolated")
 
     vertices = np.asarray(mesh.vertices)
     triangles = np.asarray(mesh.triangles)
@@ -879,9 +879,11 @@ def main():
     if args.experiment == "recovery" and args.reference is not None:
         parser.error("Use --years to select recovery survey years")
 
+    OUTPUT.mkdir(parents=True, exist_ok=True)
+
     pairs = PAIRS if args.reference is None else [(args.reference, args.moving)]
 
-    if args.experiment in ["ablation", "all"]:
+    if args.experiment == "ablation":
         run_ablation()
 
     if args.experiment in ["temporal", "all"]:
@@ -904,6 +906,10 @@ def main():
             run_recovery(year, args)
 
     print("\nRegistration evaluation complete.")
+
+    from experiments.plot_registration import main as plot_results
+
+    plot_results(["--input", str(OUTPUT), "--no-show"])
 
 
 ablation_DATA = ROOT / "data/processed/C5"
