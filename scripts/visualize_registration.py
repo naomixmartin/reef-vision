@@ -4,11 +4,12 @@ from pathlib import Path
 import numpy as np
 import open3d as o3d
 
+from reefvision.dataset import REEFS
 from reefvision.io import load_mesh, load_point_cloud
 
 
 ROOT = Path(__file__).resolve().parents[1]
-INPUT = ROOT / "data/processed/C5/registered"
+
 
 YEARS = [2019, 2020, 2022]
 
@@ -19,9 +20,9 @@ COLORS = {
 }
 
 
-def get_geometry(year, reference, mode, directory):
+def get_geometry(year, reference, mode, directory, reef):
     """Load registered geometry for visualization."""
-    prefix = f"C5_{year}_to_{reference}"
+    prefix = f"{reef}_{year}_to_{reference}"
 
     if mode == "mesh":
         geometry = load_mesh(directory / f"{prefix}.ply")
@@ -41,14 +42,18 @@ def main():
     parser.add_argument("years", nargs="+", type=int, choices=YEARS)
     parser.add_argument("--reference", type=int, choices=YEARS, default=2019)
     parser.add_argument("--mode", choices=["mesh", "cloud"], default="mesh")
-    parser.add_argument("--input", type=Path, default=INPUT)
+    parser.add_argument("--reef", choices=REEFS, default="C5")
+    parser.add_argument("--input", type=Path, default=None)
     args = parser.parse_args()
 
-    directory = args.input / f"reference_{args.reference}"
+    directory = args.input if args.input is not None else ROOT / "data/processed" / args.reef / "registered"
+    reference_dir = f"reference_{args.reference}"
+    if directory.name != reference_dir:
+        directory = directory / reference_dir
     geometries = []
 
     for year in args.years:
-        geometry = get_geometry(year, args.reference, args.mode, directory)
+        geometry = get_geometry(year, args.reference, args.mode, directory, args.reef)
         geometries.append(geometry)
 
         print(f"{year}: color {COLORS[year]}")
@@ -57,7 +62,7 @@ def main():
     frame = o3d.geometry.TriangleMesh.create_coordinate_frame(size=0.25, origin=np.zeros(3))
     geometries.append(frame)
 
-    title = "Registered reefs: " + ", ".join(map(str, args.years))
+    title = f"Registered reef {args.reef}: " + ", ".join(map(str, args.years))
 
     o3d.visualization.draw_geometries(geometries, window_name=title, width=1200, height=800, mesh_show_back_face=True)
 
