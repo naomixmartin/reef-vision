@@ -126,3 +126,11 @@ def transform_cloud(cloud, R, t):
     transformed["normals"] = cloud["normals"] @ R.T
 
     return transformed
+
+def segment_registered_mesh(mesh, removal_threshold=0.08, normal_angle=45, max_angle=15, n_iterations=5000):
+    """Segment the seabed and isolate the main reef in the registered frame."""
+    from reefvision.seabed_segmentation import segment_seabed, isolate_reef
+
+    segmentation = segment_seabed(mesh, removal_threshold=removal_threshold, normal_angle=normal_angle, max_angle=max_angle, n_iterations=n_iterations)
+    isolation = isolate_reef(segmentation["reef"])
+    return segmentation, isolation

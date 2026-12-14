@@ -4,7 +4,7 @@ import open3d as o3d
 from reefvision.ransac import required_iterations
 
 
-def estimate_seabed_plane(mesh, n_points=100_000, distance_threshold=0.02, n_iterations=5000, seed=42, reference_plane=None, search_distance=0.15, max_angle=15):
+def estimate_seabed_plane(mesh, n_points=100_000, distance_threshold=0.02, n_iterations=5000, seed=42, max_angle=15):
     """Estimate a seabed plane using surface positions and normals."""
     points, normals = sample_surface_with_normals(mesh, n_points, seed)
 
@@ -87,9 +87,9 @@ def extract_mesh(mesh, triangle_mask):
     return result
 
 
-def segment_seabed(mesh, n_points=100_000, plane_threshold=0.02, removal_threshold=0.05, normal_angle=30, n_iterations=1000, seed=42, reference_plane=None, search_distance=0.15, max_angle=15):
-    """Separate seabed geometry using optional reference plane constraints."""
-    plane, inlier_points, inlier_ratio, diagnostics = estimate_seabed_plane(mesh, n_points, plane_threshold, n_iterations, seed, reference_plane, search_distance, max_angle)
+def segment_seabed(mesh, n_points=100_000, plane_threshold=0.02, removal_threshold=0.08, normal_angle=45, n_iterations=5000, seed=42, max_angle=15):
+    """Separate seabed geometry using normal-aware plane estimation."""
+    plane, inlier_points, inlier_ratio, diagnostics = estimate_seabed_plane(mesh, n_points, plane_threshold, n_iterations, seed, max_angle)
 
     classification = classify_seabed(mesh, plane, removal_threshold, normal_angle)
 

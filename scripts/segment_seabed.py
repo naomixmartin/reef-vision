@@ -86,7 +86,6 @@ def save_results(year, result, runtime, args):
         "plane_threshold": args.plane_threshold,
         "removal_threshold": args.removal_threshold,
         "normal_angle": args.normal_angle,
-        "search_distance": args.search_distance,
         "max_plane_angle": args.max_plane_angle,
         "n_points": args.n_points,
         "n_iterations": args.n_iterations,
@@ -129,10 +128,9 @@ def main():
     parser.add_argument("--years", nargs="+", type=int, choices=YEARS, default=YEARS)
     parser.add_argument("--n-points", type=int, default=100_000)
     parser.add_argument("--plane-threshold", type=float, default=0.02)
-    parser.add_argument("--removal-threshold", type=float, default=0.05)
-    parser.add_argument("--normal-angle", type=float, default=30)
+    parser.add_argument("--removal-threshold", type=float, default=0.08)
+    parser.add_argument("--normal-angle", type=float, default=45)
     parser.add_argument("--n-iterations", type=int, default=5000)
-    parser.add_argument("--search-distance", type=float, default=0.15)
     parser.add_argument("--max-plane-angle", type=float, default=15)
     parser.add_argument("--output", type=Path, default=OUTPUT)
     args = parser.parse_args()
@@ -150,7 +148,7 @@ def main():
 
         start = perf_counter()
 
-        result = segment_seabed(mesh, n_points=args.n_points, plane_threshold=args.plane_threshold, removal_threshold=args.removal_threshold, normal_angle=args.normal_angle, n_iterations=args.n_iterations, search_distance=args.search_distance, max_angle=args.max_plane_angle)
+        result = segment_seabed(mesh, n_points=args.n_points, plane_threshold=args.plane_threshold, removal_threshold=args.removal_threshold, normal_angle=args.normal_angle, n_iterations=args.n_iterations, max_angle=args.max_plane_angle)
 
         runtime = perf_counter() - start
 
