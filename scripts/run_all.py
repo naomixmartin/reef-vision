@@ -17,6 +17,7 @@ COMMANDS = [
     ['experiments.evaluate_structure_removal', '--n-regions', '3', '--fractions', '0', '0.3', '0.5', '--seeds', '42'],
     ['experiments.evaluate_icp', '--experiment', 'all'],
     ['scripts.quantify_change'],
+    ['experiments.evaluate_quantification'],
 ]
 
 

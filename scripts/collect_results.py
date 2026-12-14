@@ -9,6 +9,7 @@ SOURCES = {
     'icp': 'outputs/experiments/icp',
     'segmentation_ablation': 'outputs/experiments/segmentation_registration',
     'quantification': 'outputs/quantification/C5',
+    'quantification_validation': 'outputs/experiments/quantification_validation',
 }
 
 
