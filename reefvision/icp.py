@@ -79,6 +79,7 @@ def icp_registration(
 
     history = []
     converged = False
+    stop_reason = "iteration_limit"
 
     for iteration in range(max_iterations):
 
@@ -96,17 +97,27 @@ def icp_registration(
         min_count = 6 if method == "point_to_plane" else 3
 
         if count < min_count:
-            raise RuntimeError("Insufficient valid ICP correspondences")
+            stop_reason = "insufficient_correspondences"
+            break
 
         matched_source = transformed[valid]
         matched_target = target[indices[valid]]
 
         # estimate the incremental transformation
-        if method == "point_to_point":
-            delta_R, delta_t = estimate_rigid_transform(matched_source, matched_target)
-        else:
-            matched_normals = target_normals[indices[valid]]
-            delta_R, delta_t = estimate_point_to_plane(matched_source, matched_target, matched_normals)
+        try:
+            if method == "point_to_point":
+                delta_R, delta_t = estimate_rigid_transform(matched_source, matched_target)
+            else:
+                matched_normals = target_normals[indices[valid]]
+                delta_R, delta_t = estimate_point_to_plane(matched_source, matched_target, matched_normals)
+
+        except (ValueError, np.linalg.LinAlgError) as error:
+            stop_reason = f"degenerate_update: {error}"
+            break
+
+        if not np.isfinite(delta_R).all() or not np.isfinite(delta_t).all():
+            stop_reason = "nonfinite_update"
+            break
 
         # compose rigid transformations
         R = delta_R @ R
@@ -128,6 +139,7 @@ def icp_registration(
         # stop when the transformation stabilizes
         if rotation_step < rotation_tolerance and translation_step < translation_tolerance:
             converged = True
+            stop_reason = "converged"
             break
 
     # evaluate the final transformation
@@ -146,6 +158,7 @@ def icp_registration(
         "t": t,
         "iterations": len(history),
         "converged": converged,
+        "stop_reason": stop_reason,
         "correspondence_count": count,
         "fitness": count / len(source),
         "rmse": np.sqrt(np.mean(distances[valid] ** 2)) if count else np.inf,

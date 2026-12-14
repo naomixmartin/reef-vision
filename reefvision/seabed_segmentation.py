@@ -4,6 +4,10 @@ import open3d as o3d
 from reefvision.ransac import required_iterations
 
 
+class SeabedEstimationError(RuntimeError):
+    """No usable seabed plane was found."""
+
+
 def estimate_seabed_plane(mesh, n_points=100_000, distance_threshold=0.02, n_iterations=5000, seed=42, max_angle=15):
     """Estimate a seabed plane using surface positions and normals."""
     points, normals = sample_surface_with_normals(mesh, n_points, seed)
@@ -142,7 +146,7 @@ def constrained_plane_ransac(points, normals, distance_threshold=0.02, max_angle
     candidate_normals = normals[candidate_mask]
 
     if len(candidates) < 3:
-        raise ValueError("Insufficient seabed candidate points")
+        raise SeabedEstimationError("Insufficient seabed candidate points")
 
     best_plane = None
     best_mask = None
@@ -205,7 +209,7 @@ def constrained_plane_ransac(points, normals, distance_threshold=0.02, max_angle
             iteration_limit = min(iteration_limit, required)
 
     if best_plane is None:
-        raise RuntimeError("Normal-aware RANSAC failed to find a valid seabed plane")
+        raise SeabedEstimationError("Normal-aware RANSAC failed to find a valid seabed plane")
 
     # refine the best plane using pca
     inliers = candidates[best_mask]

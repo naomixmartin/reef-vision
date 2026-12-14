@@ -115,7 +115,7 @@ def ransac_registration(source: np.ndarray, target: np.ndarray, threshold: float
             iteration_limit = min(iteration_limit, required)
 
     if best_R is None:
-        raise RuntimeError("RANSAC failed to find a valid transformation")
+        return {"R": np.eye(3), "t": np.zeros(3), "inliers": best_inliers, "inlier_count": 0, "inlier_ratio": 0.0, "rmse": np.inf, "iterations": iteration, "valid_samples": valid_samples, "success": False}
 
     # refine transformation using all best inliers
     try:
@@ -134,6 +134,7 @@ def ransac_registration(source: np.ndarray, target: np.ndarray, threshold: float
         pass
 
     return {
+        "success": True,
         "R": best_R,
         "t": best_t,
         "inliers": best_inliers,

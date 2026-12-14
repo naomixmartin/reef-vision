@@ -1,4 +1,5 @@
 import argparse
+import json
 from pathlib import Path
 from time import perf_counter
 
@@ -91,7 +92,8 @@ def main():
         start = perf_counter()
         mesh = load_mesh(INPUT / f'{args.reef}_{year}_to_2019_reef.ply')
         metrics, rows = measure_complexity(np.asarray(mesh.vertices), np.asarray(mesh.triangles), lower, upper, args.n_points)
-        metrics.update(year=year, runtime=perf_counter()-start)
+        metadata = json.loads((INPUT / f"{args.reef}_{year}_to_2019_isolation.json").read_text())
+        metrics.update(year=year, geometry=metadata.get("geometry", "isolated_reef"), runtime=perf_counter()-start)
         summary.append(metrics)
         scales.extend(dict(row, year=year) for row in rows)
         print(metrics, flush=True)

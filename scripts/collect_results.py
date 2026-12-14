@@ -31,7 +31,9 @@ def collect_results(strict=False):
 
         files = sorted(path for path in source.rglob('*') if path.is_file() and (path.suffix.lower() in {'.csv', '.png', '.svg', '.pdf'} or path.name.endswith('_metrics.json')))
         if not any(path.suffix == '.csv' for path in files):
-            raise RuntimeError(f'No CSV results in {source}')
+            if strict:
+                raise RuntimeError(f'No CSV results in {source}')
+            print(f'Warning: no CSV results in {source}')
 
         for path in files:
             destination = ROOT / 'results' / name / path.relative_to(source)

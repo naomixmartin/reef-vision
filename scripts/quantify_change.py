@@ -80,7 +80,8 @@ def evaluate_pair(args):
     metrics = quantify_change(forward, backward, args.threshold)
 
     metrics["reef"] = args.reef
-    metrics["geometry"] = "isolated_reef"
+    metadata = [json.loads((INPUT / f"{args.reef}_{year}_to_2019_isolation.json").read_text()) for year in (args.before, args.after)]
+    metrics["geometry"] = "isolated_reef" if all(m.get("segmentation_success", True) for m in metadata) else "full_mesh_fallback"
     metrics["before_year"] = args.before
     metrics["after_year"] = args.after
     metrics["n_points"] = args.n_points

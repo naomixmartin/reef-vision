@@ -32,7 +32,7 @@ def load_results(directory):
         with open(path) as file:
             result = json.load(file)
 
-        if result.get("geometry") != "isolated_reef":
+        if result.get("geometry") not in ("isolated_reef", "full_mesh_fallback"):
             raise ValueError(f"Archive old full-mesh results before plotting: {path}")
 
         pair = (result["before_year"], result["after_year"])
@@ -322,6 +322,11 @@ def generate_plots(directory=INPUT, output=OUTPUT):
         "axes.axisbelow": True,
         "grid.alpha": 0.2
     })
+
+    if any(r.get("geometry") == "full_mesh_fallback" for r in chronological):
+        save_summary(all_results, chronological, areas, output)
+        print("Warning: fallback geometry; temporal figures withheld pending review")
+        return
 
     plot_surface_area(areas, output)
     plot_baseline_change(areas, output)

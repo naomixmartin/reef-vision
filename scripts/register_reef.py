@@ -10,6 +10,7 @@ import open3d as o3d
 
 from reefvision.io import load_mesh, save_point_cloud
 from reefvision.registration_pipeline import prepare_mesh, register_clouds, transform_cloud, make_transform, segment_registered_mesh
+from reefvision.seabed_segmentation import SeabedEstimationError, extract_mesh
 from scripts.segment_seabed import save_results, print_results
 from reefvision.dataset import REEFS, mesh_paths
 from reefvision.preprocessing import preprocess_mesh
@@ -72,13 +73,15 @@ def save_registration_summary(result, year, reference, output, reef):
         "transformation_direction": "moving_to_reference",
         "T_ransac": result["T_ransac"].tolist(),
         "T_final": result["T"].tolist(),
+        "ransac_success": result["ransac"]["success"],
+        "icp_stop_reason": result["icp"]["stop_reason"],
         "ransac_inlier_ratio": float(result["ransac"]["inlier_ratio"]),
         "ransac_iterations": int(result["ransac"]["iterations"]),
-        "ransac_rmse": float(result["ransac"]["rmse"]),
+        "ransac_rmse": float(result["ransac"]["rmse"]) if np.isfinite(result["ransac"]["rmse"]) else None,
         "icp_converged": bool(result["icp"]["converged"]),
         "icp_iterations": int(result["icp"]["iterations"]),
         "icp_fitness": float(result["icp"]["fitness"]),
-        "icp_rmse": float(result["icp"]["rmse"]),
+        "icp_rmse": float(result["icp"]["rmse"]) if np.isfinite(result["icp"]["rmse"]) else None,
         "matching_time": result["matching_time"],
         "ransac_time": result["ransac_time"],
         "icp_time": result["icp_time"]
@@ -115,7 +118,17 @@ def save_isolated_data(year, reference, output, args):
     mesh = load_mesh(output / f"{prefix}.ply")
 
     start = perf_counter()
-    segmentation, isolation = segment_registered_mesh(mesh, args.removal_threshold, args.normal_angle, args.max_plane_angle, args.n_iterations)
+    fallback = None
+    try:
+        segmentation, isolation = segment_registered_mesh(mesh, args.removal_threshold, args.normal_angle, args.max_plane_angle, args.n_iterations)
+    except SeabedEstimationError as error:
+        fallback = str(error)
+    if fallback is not None:
+        print(f"Warning: {year}: {fallback}; retaining full geometry")
+        area = mesh.get_surface_area()
+        isolation = {"reef": mesh, "debris": extract_mesh(mesh, np.zeros(len(mesh.triangles), dtype=bool)), "reef_area": area, "debris_area": 0.0, "retained_pct": 100.0}
+        segmentation = {"reef": mesh}
+
     runtime = perf_counter() - start
 
     base = output.parent.parent if output.parent.name == "registered" else output.parent
@@ -127,8 +140,12 @@ def save_isolated_data(year, reference, output, args):
 
     settings = SimpleNamespace(reef=args.reef, output=segmented, plane_threshold=0.02, removal_threshold=args.removal_threshold, normal_angle=args.normal_angle, max_plane_angle=args.max_plane_angle, n_points=100_000, n_iterations=args.n_iterations)
 
-    print_results(year, segmentation, runtime)
-    save_results(year, segmentation, runtime, settings)
+    if fallback is None:
+        print_results(year, segmentation, runtime)
+        save_results(year, segmentation, runtime, settings)
+    else:
+        for path in segmented.glob(f"{prefix}_*"):
+            path.unlink()
 
     for name in ["reef", "debris"]:
         path = isolated / f"{prefix}_{name}.ply"
@@ -146,7 +163,7 @@ def save_isolated_data(year, reference, output, args):
     save_point_cloud(isolated / f"{prefix}_reef.npz", cloud)
 
     metadata = {key: value for key, value in isolation.items() if key not in ["reef", "debris"]}
-    metadata.update(year=year, original_triangles=len(segmentation["reef"].triangles), reef_triangles=len(reef.triangles), debris_triangles=len(isolation["debris"].triangles), segmentation_and_isolation_runtime=runtime)
+    metadata.update(segmentation_success=fallback is None, fallback_reason=fallback, geometry="isolated_reef" if fallback is None else "full_mesh_fallback", year=year, original_triangles=len(segmentation["reef"].triangles), reef_triangles=len(reef.triangles), debris_triangles=len(isolation["debris"].triangles), segmentation_and_isolation_runtime=runtime)
 
     (isolated / f"{prefix}_isolation.json").write_text(json.dumps(metadata, indent=4))
 
@@ -204,7 +221,7 @@ def main():
         print_registration(result)
 
         if not result["icp"]["converged"]:
-            raise RuntimeError(f"ICP did not converge for {year}")
+            print(f"Warning: ICP did not converge for {year}")
 
         save_registered_data(mesh, source["fine"], result["T"], year, args.reference, output, args.reef)
         save_registration_summary(result, year, args.reference, output, args.reef)
