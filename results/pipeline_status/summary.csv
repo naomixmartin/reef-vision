@@ -1,5 +1,0 @@
-reef,status,warning_count,warnings
-C1,REVIEW_REQUIRED,3,2022: ICP nonconvergence; 2022: ICP fitness below 50%; 2022: RANSAC inlier ratio below 15%
-C2,SUCCESS,0,
-C3,REVIEW_REQUIRED,3,2020: RANSAC inlier ratio below 15%; 2022: ICP nonconvergence; 2022: RANSAC inlier ratio below 15%
-C4,REVIEW_REQUIRED,3,2020: RANSAC inlier ratio below 15%; 2022: ICP fitness below 50%; 2022: RANSAC inlier ratio below 15%
