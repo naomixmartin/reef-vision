@@ -1,0 +1,32 @@
+{
+    "area_before": 14.259666712979007,
+    "area_after": 11.117557276695841,
+    "net_area_change": -3.1421094362831656,
+    "net_area_change_pct": -22.03494302867015,
+    "unmatched_before_area": 2.971714542984825,
+    "unmatched_after_area": 1.0442499198854869,
+    "unmatched_before_pct": 20.84,
+    "unmatched_after_pct": 9.3928,
+    "threshold": 0.02,
+    "forward_distances": {
+        "mean": 0.020337597877993687,
+        "median": 0.005682576741068011,
+        "std": 0.04043475250258607,
+        "rmse": 0.045261320102183984,
+        "p95": 0.11119602518571117,
+        "max": 0.33121064054699634
+    },
+    "backward_distances": {
+        "mean": 0.009424589513637211,
+        "median": 0.0041909575639049595,
+        "std": 0.01992311436415369,
+        "rmse": 0.022039813371889233,
+        "p95": 0.03766995971942366,
+        "max": 0.25468603984175214
+    },
+    "geometry": "isolated_reef",
+    "before_year": 2019,
+    "after_year": 2020,
+    "n_points": 500000,
+    "runtime": 24.614926496000407
+}
