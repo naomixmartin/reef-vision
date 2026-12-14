@@ -1,4 +1,5 @@
 import argparse
+import json
 from pathlib import Path
 
 import numpy as np
@@ -32,11 +33,20 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("before", type=int)
     parser.add_argument("after", type=int)
-    parser.add_argument("--threshold", type=float, default=0.02)
+    parser.add_argument("--threshold", type=float, default=None)
     parser.add_argument("--mode", choices=["side-by-side", "overlay"], default="side-by-side")
     args = parser.parse_args()
 
     prefix = f"C5_{args.before}_{args.after}"
+
+    with open(INPUT / f"{prefix}_metrics.json") as file:
+        metrics = json.load(file)
+
+    if metrics.get("geometry") != "isolated_reef":
+        raise ValueError("Run quantification on the isolated reef meshes first")
+
+    if args.threshold is None:
+        args.threshold = metrics["threshold"]
 
     with np.load(INPUT / f"{prefix}_forward.npz") as forward:
         before = create_change_cloud(forward, args.threshold, [0.9, 0.15, 0.15])

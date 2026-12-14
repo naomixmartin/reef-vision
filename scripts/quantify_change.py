@@ -9,7 +9,7 @@ from reefvision.structural_change import compare_surfaces, quantify_change
 
 
 ROOT = Path(__file__).resolve().parents[1]
-INPUT = ROOT / "data/processed/C5/registered/reference_2019"
+INPUT = ROOT / "data/processed/C5/isolated/reference_2019"
 OUTPUT = ROOT / "outputs/quantification/C5"
 
 YEARS = [2019, 2020, 2022]
@@ -56,22 +56,12 @@ def print_metrics(metrics):
             print(f"{name}: {value:.6f}")
 
 
-def main():
-    parser = argparse.ArgumentParser()
-    parser.add_argument("before", type=int, choices=YEARS)
-    parser.add_argument("after", type=int, choices=YEARS)
-    parser.add_argument("--threshold", type=float, default=0.02)
-    parser.add_argument("--n-points", type=int, default=500_000)
-    parser.add_argument("--inspect-topology", action="store_true")
-    args = parser.parse_args()
-
-    if args.before >= args.after:
-        parser.error("The earlier year must precede the later year")
-
+def evaluate_pair(args):
+    """Quantify structural changes between two isolated reef meshes."""
     OUTPUT.mkdir(parents=True, exist_ok=True)
 
-    before = load_mesh(INPUT / f"C5_{args.before}_to_2019.ply")
-    after = load_mesh(INPUT / f"C5_{args.after}_to_2019.ply")
+    before = load_mesh(INPUT / f"C5_{args.before}_to_2019_reef.ply")
+    after = load_mesh(INPUT / f"C5_{args.after}_to_2019_reef.ply")
 
     if args.inspect_topology:
         inspect_mesh(before, args.before)
@@ -86,6 +76,7 @@ def main():
 
     metrics = quantify_change(forward, backward, args.threshold)
 
+    metrics["geometry"] = "isolated_reef"
     metrics["before_year"] = args.before
     metrics["after_year"] = args.after
     metrics["n_points"] = args.n_points
@@ -105,6 +96,37 @@ def main():
 
     print(f"\nRuntime: {metrics['runtime']:.2f}s")
     print(f"Results saved to {OUTPUT}")
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("before", type=int, choices=YEARS, nargs="?")
+    parser.add_argument("after", type=int, choices=YEARS, nargs="?")
+    parser.add_argument("--threshold", type=float, default=0.02)
+    parser.add_argument("--n-points", type=int, default=500_000)
+    parser.add_argument("--inspect-topology", action="store_true")
+    parser.add_argument("--no-plots", action="store_true")
+    parser.add_argument("--no-show", action="store_true", help="Accepted for compatibility; plots are always saved without GUI windows.")
+    args = parser.parse_args()
+
+    if (args.before is None) != (args.after is None):
+        parser.error("Provide both years or neither")
+
+    if args.before is not None and args.before >= args.after:
+        parser.error("The earlier year must precede the later year")
+
+    if args.threshold <= 0 or args.n_points <= 0:
+        parser.error("Threshold and sample count must be positive")
+
+    pairs = [(2019, 2020), (2020, 2022), (2019, 2022)] if args.before is None else [(args.before, args.after)]
+
+    for args.before, args.after in pairs:
+        evaluate_pair(args)
+
+    if len(pairs) > 1 and not args.no_plots:
+        from experiments.plot_structural_change import generate_plots
+
+        generate_plots(OUTPUT, OUTPUT / "plots")
 
 
 if __name__ == "__main__":
