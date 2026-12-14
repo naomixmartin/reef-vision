@@ -4,6 +4,7 @@ from pathlib import Path
 
 import numpy as np
 import open3d as o3d
+from reefvision.dataset import REEFS
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -31,13 +32,15 @@ def create_change_cloud(data, threshold, change_color):
 
 def main():
     parser = argparse.ArgumentParser()
+    parser.add_argument("--reef", choices=REEFS, default="C5")
     parser.add_argument("before", type=int)
     parser.add_argument("after", type=int)
     parser.add_argument("--threshold", type=float, default=None)
     parser.add_argument("--mode", choices=["side-by-side", "overlay"], default="side-by-side")
     args = parser.parse_args()
 
-    prefix = f"C5_{args.before}_{args.after}"
+    INPUT = ROOT / "outputs/quantification" / args.reef
+    prefix = f"{args.reef}_{args.before}_{args.after}"
 
     with open(INPUT / f"{prefix}_metrics.json") as file:
         metrics = json.load(file)

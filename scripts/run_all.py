@@ -7,6 +7,7 @@ from pathlib import Path
 import shutil
 
 from scripts.collect_results import ROOT, SOURCES, collect_results
+from reefvision.dataset import REEFS, mesh_paths
 
 
 COMMANDS = [
@@ -18,25 +19,47 @@ COMMANDS = [
     ['experiments.evaluate_icp', '--experiment', 'all'],
     ['scripts.quantify_change'],
     ['experiments.evaluate_quantification'],
+    ['tests.test_complexity'],
+    ['experiments.evaluate_complexity'],
+    ['experiments.evaluate_complexity_sensitivity'],
 ]
 
 
 def main():
     """Reproduce the current C5 production pipeline and final evaluations."""
     parser = argparse.ArgumentParser()
+    parser.add_argument('--reef', choices=(*REEFS, 'all'))
     parser.add_argument('--dry-run', action='store_true')
     parser.add_argument('--archive-existing', action='store_true')
     parser.add_argument('--skip-registration-pipeline', action='store_true')
     args = parser.parse_args()
 
     commands = COMMANDS[1:] if args.skip_registration_pipeline else COMMANDS
+    if args.reef:
+        reefs = REEFS if args.reef == 'all' else (args.reef,)
+        commands = []
+        for reef in reefs:
+            if not args.skip_registration_pipeline:
+                commands.append(['scripts.register_reef', '--reef', reef])
+            commands.extend([['scripts.quantify_change', '--reef', reef], ['experiments.evaluate_complexity', '--reef', reef]])
     if args.dry_run:
         for command in commands:
             print('python -u -m ' + ' '.join(command))
         print('python -m scripts.collect_results')
         return
 
-    existing = [ROOT / path for path in SOURCES.values() if (ROOT / path).exists()]
+    if args.reef and not args.skip_registration_pipeline:
+        for reef in reefs:
+            mesh_paths(reef)
+    if args.reef:
+        paths = [ROOT / 'outputs/quantification' / reef for reef in reefs]
+        paths.extend(ROOT / 'outputs/experiments/complexity' / reef for reef in reefs if reef != 'C5')
+        if 'C5' in reefs:
+            # C5 retains its historical flat output layout; preserve other reef subdirectories.
+            paths.extend(p for p in (ROOT / 'outputs/experiments/complexity').glob('*') if p.is_file())
+    else:
+        paths = [ROOT / path for path in SOURCES.values()]
+    existing = [path for path in paths if path.exists()]
     if existing and not args.archive_existing:
         parser.error('Existing experiment outputs found. Use --archive-existing to preserve them before rerunning.')
 

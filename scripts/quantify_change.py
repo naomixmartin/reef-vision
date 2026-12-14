@@ -5,6 +5,7 @@ from time import perf_counter
 import numpy as np
 
 from reefvision.io import load_mesh
+from reefvision.dataset import REEFS
 from reefvision.structural_change import compare_surfaces, quantify_change
 
 
@@ -58,10 +59,12 @@ def print_metrics(metrics):
 
 def evaluate_pair(args):
     """Quantify structural changes between two isolated reef meshes."""
+    INPUT = ROOT / "data/processed" / args.reef / "isolated/reference_2019"
+    OUTPUT = ROOT / "outputs/quantification" / args.reef
     OUTPUT.mkdir(parents=True, exist_ok=True)
 
-    before = load_mesh(INPUT / f"C5_{args.before}_to_2019_reef.ply")
-    after = load_mesh(INPUT / f"C5_{args.after}_to_2019_reef.ply")
+    before = load_mesh(INPUT / f"{args.reef}_{args.before}_to_2019_reef.ply")
+    after = load_mesh(INPUT / f"{args.reef}_{args.after}_to_2019_reef.ply")
 
     if args.inspect_topology:
         inspect_mesh(before, args.before)
@@ -76,6 +79,7 @@ def evaluate_pair(args):
 
     metrics = quantify_change(forward, backward, args.threshold)
 
+    metrics["reef"] = args.reef
     metrics["geometry"] = "isolated_reef"
     metrics["before_year"] = args.before
     metrics["after_year"] = args.after
@@ -84,7 +88,7 @@ def evaluate_pair(args):
 
     print_metrics(metrics)
 
-    prefix = f"C5_{args.before}_{args.after}"
+    prefix = f"{args.reef}_{args.before}_{args.after}"
 
     # save global measurements
     with open(OUTPUT / f"{prefix}_metrics.json", "w") as file:
@@ -100,6 +104,7 @@ def evaluate_pair(args):
 
 def main():
     parser = argparse.ArgumentParser()
+    parser.add_argument("--reef", choices=REEFS, default="C5")
     parser.add_argument("before", type=int, choices=YEARS, nargs="?")
     parser.add_argument("after", type=int, choices=YEARS, nargs="?")
     parser.add_argument("--threshold", type=float, default=0.02)
@@ -126,7 +131,8 @@ def main():
     if len(pairs) > 1 and not args.no_plots:
         from experiments.plot_structural_change import generate_plots
 
-        generate_plots(OUTPUT, OUTPUT / "plots")
+        output = ROOT / "outputs/quantification" / args.reef
+        generate_plots(output, output / "plots")
 
 
 if __name__ == "__main__":

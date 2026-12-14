@@ -28,7 +28,7 @@ def load_results(directory):
     """Load temporal measurements and select consecutive survey intervals."""
     results = {}
 
-    for path in sorted(directory.glob("C5_*_metrics.json")):
+    for path in sorted(directory.glob("*_metrics.json")):
         with open(path) as file:
             result = json.load(file)
 

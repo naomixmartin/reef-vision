@@ -11,6 +11,7 @@ import open3d as o3d
 from reefvision.io import load_mesh, save_point_cloud
 from reefvision.registration_pipeline import prepare_mesh, register_clouds, transform_cloud, make_transform, segment_registered_mesh
 from scripts.segment_seabed import save_results, print_results
+from reefvision.dataset import REEFS, mesh_paths
 from reefvision.preprocessing import preprocess_mesh
 from reefvision.registration_pipeline import N_POINTS, FINE_VOXEL, FINE_NORMAL_K, SEED
 
@@ -18,18 +19,14 @@ from reefvision.registration_pipeline import N_POINTS, FINE_VOXEL, FINE_NORMAL_K
 ROOT = Path(__file__).resolve().parents[1]
 OUTPUT = ROOT / "data/processed/C5/registered"
 
-MESH_PATHS = {
-    2019: ROOT / "data/raw/C5/C52019.ply",
-    2020: ROOT / "data/raw/C5/C52020.ply",
-    2022: ROOT / "data/raw/C5/C5_2022.ply"
-}
+
 
 YEARS = [2019, 2020, 2022]
 
 
-def get_mesh(year):
+def get_mesh(year, paths):
     """Load an original reef mesh with vertex normals."""
-    mesh = load_mesh(MESH_PATHS[year])
+    mesh = load_mesh(paths[year])
 
     if not mesh.has_vertex_normals():
         mesh.compute_vertex_normals()
@@ -37,9 +34,9 @@ def get_mesh(year):
     return mesh
 
 
-def save_registered_data(mesh, cloud, T, year, reference, output):
+def save_registered_data(mesh, cloud, T, year, reference, output, reef):
     """Save a registered full-resolution mesh and fine point cloud."""
-    prefix = f"C5_{year}_to_{reference}"
+    prefix = f"{reef}_{year}_to_{reference}"
 
     # preserve the original mesh
     registered_mesh = copy.deepcopy(mesh)
@@ -66,10 +63,10 @@ def save_registered_data(mesh, cloud, T, year, reference, output):
     print(f"Saved cloud: {cloud_path.name}")
 
 
-def save_registration_summary(result, year, reference, output):
+def save_registration_summary(result, year, reference, output, reef):
     """Save transformation matrices and registration diagnostics."""
     summary = {
-        "reef": "C5",
+        "reef": reef,
         "moving_year": year,
         "reference_year": reference,
         "transformation_direction": "moving_to_reference",
@@ -87,7 +84,7 @@ def save_registration_summary(result, year, reference, output):
         "icp_time": result["icp_time"]
     }
 
-    path = output / f"C5_{year}_to_{reference}_registration.json"
+    path = output / f"{reef}_{year}_to_{reference}_registration.json"
 
     with open(path, "w") as file:
         json.dump(summary, file, indent=4)
@@ -113,7 +110,8 @@ def print_registration(result):
 
 def save_isolated_data(year, reference, output, args):
     """Save segmentation and isolation products in the common reference frame."""
-    prefix = f"C5_{year}_to_{reference}"
+    reef = args.reef
+    prefix = f"{reef}_{year}_to_{reference}"
     mesh = load_mesh(output / f"{prefix}.ply")
 
     start = perf_counter()
@@ -127,7 +125,7 @@ def save_isolated_data(year, reference, output, args):
     segmented.mkdir(parents=True, exist_ok=True)
     isolated.mkdir(parents=True, exist_ok=True)
 
-    settings = SimpleNamespace(output=segmented, plane_threshold=0.02, removal_threshold=args.removal_threshold, normal_angle=args.normal_angle, max_plane_angle=args.max_plane_angle, n_points=100_000, n_iterations=args.n_iterations)
+    settings = SimpleNamespace(reef=args.reef, output=segmented, plane_threshold=0.02, removal_threshold=args.removal_threshold, normal_angle=args.normal_angle, max_plane_angle=args.max_plane_angle, n_points=100_000, n_iterations=args.n_iterations)
 
     print_results(year, segmentation, runtime)
     save_results(year, segmentation, runtime, settings)
@@ -159,7 +157,8 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--reference", type=int, choices=YEARS, default=2019)
     parser.add_argument("--years", nargs="+", type=int, choices=YEARS, default=YEARS)
-    parser.add_argument("--output", type=Path, default=OUTPUT)
+    parser.add_argument("--reef", choices=REEFS, default="C5")
+    parser.add_argument("--output", type=Path)
     parser.add_argument("--removal-threshold", type=float, default=0.08)
     parser.add_argument("--normal-angle", type=float, default=45)
     parser.add_argument("--max-plane-angle", type=float, default=15)
@@ -168,7 +167,8 @@ def main():
     if args.reference != 2019:
         parser.error("Segmentation is validated only in the 2019 reference frame")
 
-    output = args.output / f"reference_{args.reference}"
+    paths = mesh_paths(args.reef)
+    output = (args.output or ROOT / "data/processed" / args.reef / "registered") / f"reference_{args.reference}"
     output.mkdir(parents=True, exist_ok=True)
 
     start = perf_counter()
@@ -176,7 +176,7 @@ def main():
     # prepare the reference once
     print(f"\nPreparing reference mesh: {args.reference}", flush=True)
 
-    reference_mesh = get_mesh(args.reference)
+    reference_mesh = get_mesh(args.reference, paths)
     target = prepare_mesh(reference_mesh)
 
     print(f"Coarse points: {len(target['coarse']['points']):,}")
@@ -184,7 +184,7 @@ def main():
 
     # save the unchanged reference with an identity transformation
     T_identity = make_transform(np.eye(3), np.zeros(3))
-    save_registered_data(reference_mesh, target["fine"], T_identity, args.reference, args.reference, output)
+    save_registered_data(reference_mesh, target["fine"], T_identity, args.reference, args.reference, output, args.reef)
 
     for year in dict.fromkeys(args.years):
         if year == args.reference:
@@ -193,7 +193,7 @@ def main():
         print(f"\nRegistering {year} to {args.reference}", flush=True)
         print("-" * 60)
 
-        mesh = get_mesh(year)
+        mesh = get_mesh(year, paths)
         source = prepare_mesh(mesh)
 
         print(f"Coarse points: {len(source['coarse']['points']):,}")
@@ -206,8 +206,8 @@ def main():
         if not result["icp"]["converged"]:
             raise RuntimeError(f"ICP did not converge for {year}")
 
-        save_registered_data(mesh, source["fine"], result["T"], year, args.reference, output)
-        save_registration_summary(result, year, args.reference, output)
+        save_registered_data(mesh, source["fine"], result["T"], year, args.reference, output, args.reef)
+        save_registration_summary(result, year, args.reference, output, args.reef)
 
     for year in dict.fromkeys([args.reference, *args.years]):
         save_isolated_data(year, args.reference, output, args)

@@ -10,15 +10,24 @@ SOURCES = {
     'segmentation_ablation': 'outputs/experiments/segmentation_registration',
     'quantification': 'outputs/quantification/C5',
     'quantification_validation': 'outputs/experiments/quantification_validation',
+    'complexity_sensitivity': 'outputs/experiments/complexity_sensitivity',
+    'complexity': 'outputs/experiments/complexity',
 }
 
 
-def collect_results():
+def collect_results(strict=False):
     """Copy final numerical results and figures without copying geometry caches."""
-    for name, relative in SOURCES.items():
+    sources = dict(SOURCES)
+    for directory in (ROOT / "outputs/quantification").glob("*"):
+        if directory.is_dir() and directory.name != "C5":
+            sources[f"quantification/{directory.name}"] = directory.relative_to(ROOT)
+    for name, relative in sources.items():
         source = ROOT / relative
         if not source.is_dir():
-            raise FileNotFoundError(source)
+            if strict:
+                raise FileNotFoundError(source)
+            print(f"Skipping missing {source}")
+            continue
 
         files = sorted(path for path in source.rglob('*') if path.is_file() and (path.suffix.lower() in {'.csv', '.png', '.svg', '.pdf'} or path.name.endswith('_metrics.json')))
         if not any(path.suffix == '.csv' for path in files):

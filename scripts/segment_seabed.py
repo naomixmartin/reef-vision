@@ -61,7 +61,7 @@ def print_results(year, result, runtime):
 
 def save_results(year, result, runtime, args):
     """Save segmented meshes and segmentation metadata."""
-    prefix = args.output / f"C5_{year}_to_2019"
+    prefix = args.output / f"{getattr(args, 'reef', 'C5')}_{year}_to_2019"
 
     for name in ["reef", "seabed"]:
         path = Path(f"{prefix}_{name}.ply")
