@@ -2,6 +2,10 @@ import argparse
 import json
 from pathlib import Path
 
+import matplotlib
+
+matplotlib.use("Agg")
+
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
@@ -27,6 +31,9 @@ def load_results(directory):
     for path in sorted(directory.glob("C5_*_metrics.json")):
         with open(path) as file:
             result = json.load(file)
+
+        if result.get("geometry") != "isolated_reef":
+            raise ValueError(f"Archive old full-mesh results before plotting: {path}")
 
         pair = (result["before_year"], result["after_year"])
         results[pair] = result
@@ -67,6 +74,7 @@ def save_figure(fig, output, filename):
     """Save a figure with consistent formatting."""
     fig.tight_layout()
     fig.savefig(output / filename, dpi=300, bbox_inches="tight")
+    plt.close(fig)
 
 
 def get_interval_labels(results):
@@ -244,7 +252,7 @@ def plot_recovery(areas, output):
     annotations = [f"{initial:.3f}", f"{storm_change:+.3f}", f"{recovery_change:+.3f}", f"{recovery:.3f}"]
 
     for x, bottom, height, annotation in zip(positions, bottoms, heights, annotations):
-        ax.text(x, bottom + height + 0.3, annotation, ha="center")
+        ax.text(x, bottom + height + 0.03 * max(initial, post_storm, recovery), annotation, ha="center")
 
     # connect consecutive structural quantities
     for i, level in enumerate([initial, post_storm, recovery]):
@@ -297,19 +305,16 @@ def save_summary(all_results, chronological, areas, output):
     yearly.to_csv(output / "yearly_summary.csv", index=False)
 
 
-def main():
-    parser = argparse.ArgumentParser()
-    parser.add_argument("--input", type=Path, default=INPUT)
-    parser.add_argument("--output", type=Path, default=OUTPUT)
-    parser.add_argument("--no-show", action="store_true")
-    args = parser.parse_args()
+def generate_plots(directory=INPUT, output=OUTPUT):
+    """Save temporal plots and CSV summaries without opening windows."""
+    output.mkdir(parents=True, exist_ok=True)
 
-    args.output.mkdir(parents=True, exist_ok=True)
-
-    all_results, chronological = load_results(args.input)
+    all_results, chronological = load_results(directory)
     areas = get_yearly_areas(chronological)
 
+    plt.rcdefaults()
     plt.rcParams.update({
+        "font.family": "DejaVu Sans",
         "font.size": 11,
         "axes.spines.top": False,
         "axes.spines.right": False,
@@ -318,26 +323,33 @@ def main():
         "grid.alpha": 0.2
     })
 
-    plot_surface_area(areas, args.output)
-    plot_baseline_change(areas, args.output)
-    plot_net_change(chronological, args.output)
+    plot_surface_area(areas, output)
+    plot_baseline_change(areas, output)
+    plot_net_change(chronological, output)
 
-    plot_bidirectional(chronological, args.output, "unmatched_before_area", "unmatched_after_area", "Temporal Unmatched Surface Area", "Area (coordinate units²)", "unmatched_surface_area.png")
+    plot_bidirectional(chronological, output, "unmatched_before_area", "unmatched_after_area", "Temporal Unmatched Surface Area", "Area (coordinate units²)", "unmatched_surface_area.png")
 
-    plot_bidirectional(chronological, args.output, "unmatched_before_pct", "unmatched_after_pct", "Temporal Unmatched Surface Percentage", "Unmatched Surface (%)", "unmatched_surface_percentage.png")
+    plot_bidirectional(chronological, output, "unmatched_before_pct", "unmatched_after_pct", "Temporal Unmatched Surface Percentage", "Unmatched Surface (%)", "unmatched_surface_percentage.png")
 
-    plot_surface_distances(chronological, args.output)
-    plot_recovery(areas, args.output)
-    plot_runtime(chronological, args.output)
-    save_summary(all_results, chronological, areas, args.output)
+    plot_surface_distances(chronological, output)
+    plot_recovery(areas, output)
+    plot_runtime(chronological, output)
+    save_summary(all_results, chronological, areas, output)
 
-    print(f"Plots and summaries saved to {args.output}")
+    print(f"Plots and summaries saved to {output}")
 
-    if args.no_show:
-        plt.close("all")
-    else:
-        plt.show()
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--input", type=Path, default=INPUT)
+    parser.add_argument("--output", type=Path, default=OUTPUT)
+    parser.add_argument("--no-show", action="store_true")
+    args = parser.parse_args()
+
+    generate_plots(args.input, args.output)
 
 
 if __name__ == "__main__":
     main()
+
