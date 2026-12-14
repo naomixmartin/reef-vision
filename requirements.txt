@@ -4,3 +4,4 @@ open3d==0.19.0
 trimesh
 matplotlib
 plotly
+shapely>=2.0
