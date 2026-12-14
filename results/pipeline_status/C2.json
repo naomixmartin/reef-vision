@@ -1,0 +1,22 @@
+{
+    "reef": "C2",
+    "status": "SUCCESS",
+    "stages": [
+        {
+            "stage": "scripts.register_reef",
+            "status": "SUCCESS",
+            "returncode": 0
+        },
+        {
+            "stage": "scripts.quantify_change",
+            "status": "SUCCESS",
+            "returncode": 0
+        },
+        {
+            "stage": "experiments.evaluate_complexity",
+            "status": "SUCCESS",
+            "returncode": 0
+        }
+    ],
+    "warnings": []
+}

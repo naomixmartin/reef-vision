@@ -2,7 +2,7 @@ from pathlib import Path
 import re
 
 ROOT = Path(__file__).resolve().parents[1]
-REEFS = ('C1', 'C2', 'C3', 'C4', 'C5', 'Kza', 'NR1')
+REEFS = ('C1', 'C2', 'C3', 'C4', 'C5')
 YEARS = (2019, 2020, 2022)
 
 
