@@ -1,0 +1,22 @@
+{
+  "reef": "C5",
+  "status": "SUCCESS",
+  "stages": [
+    {
+      "stage": "registration",
+      "status": "SUCCESS"
+    },
+    {
+      "stage": "quantification",
+      "status": "SUCCESS"
+    },
+    {
+      "stage": "complexity",
+      "status": "SUCCESS"
+    }
+  ],
+  "warnings": [],
+  "segment_seabed": false,
+  "isolate_reef": false,
+  "reused_registration": true
+}

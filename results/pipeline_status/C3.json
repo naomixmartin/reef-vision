@@ -1,0 +1,35 @@
+{
+  "reef": "C3",
+  "status": "REVIEW_REQUIRED",
+  "stages": [
+    {
+      "stage": "registration",
+      "status": "SUCCESS"
+    },
+    {
+      "stage": "quantification",
+      "status": "SUCCESS"
+    },
+    {
+      "stage": "complexity",
+      "status": "SUCCESS"
+    }
+  ],
+  "warnings": [
+    {
+      "year": 2020,
+      "reason": "RANSAC inlier ratio below 15%"
+    },
+    {
+      "year": 2022,
+      "reason": "ICP nonconvergence"
+    },
+    {
+      "year": 2022,
+      "reason": "RANSAC inlier ratio below 15%"
+    }
+  ],
+  "segment_seabed": false,
+  "isolate_reef": false,
+  "reused_registration": true
+}

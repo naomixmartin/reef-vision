@@ -1,0 +1,33 @@
+{
+    "area_before": 12.443224187746996,
+    "area_after": 13.057022361035958,
+    "net_area_change": 0.6137981732889628,
+    "net_area_change_pct": 4.9327904410287635,
+    "unmatched_before_area": 2.143594230823175,
+    "unmatched_after_area": 2.187416842099632,
+    "unmatched_before_pct": 17.227,
+    "unmatched_after_pct": 16.7528,
+    "threshold": 0.02,
+    "forward_distances": {
+        "mean": 0.018650071982228168,
+        "median": 0.008054282312782227,
+        "std": 0.04124375750845717,
+        "rmse": 0.04526447523564931,
+        "p95": 0.07012511325362895,
+        "max": 0.40069740726638253
+    },
+    "backward_distances": {
+        "mean": 0.013082903052779654,
+        "median": 0.00825485785635068,
+        "std": 0.015877721652512788,
+        "rmse": 0.02057339051209364,
+        "p95": 0.04551647031785057,
+        "max": 0.16519841233008004
+    },
+    "reef": "C2",
+    "geometry": "registered_full",
+    "before_year": 2020,
+    "after_year": 2022,
+    "n_points": 500000,
+    "runtime": 7.462019616999896
+}
