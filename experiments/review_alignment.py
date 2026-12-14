@@ -101,7 +101,7 @@ def refine(source, target, T):
     return p.make_transform(result['R'], result['t']), {k: result[k] for k in ('converged', 'fitness', 'rmse', 'iterations', 'stop_reason')}
 
 
-def save_visuals(output, source, target, forward, backward, T, view):
+def save_visuals(output, source, target, forward, backward, T, view, save_clouds=True, filename="residuals.png"):
     """Export distance-colored point clouds and comparable orthographic plots."""
     import open3d as o3d
     import matplotlib
@@ -111,9 +111,10 @@ def save_visuals(output, source, target, forward, backward, T, view):
     norm = Normalize(vmin=0, vmax=.10, clip=True)
     cmap = plt.get_cmap('turbo')
     moved = transform(source, T)
-    for name, pts, d in [('moving', moved, forward), ('reference', target, backward)]:
-        if not o3d.io.write_point_cloud(str(output / f'{name}_residuals.ply'), make_cloud(pts, cmap(norm(d))[:, :3])):
-            raise RuntimeError('Point cloud export failed')
+    if save_clouds:
+        for name, pts, d in [('moving', moved, forward), ('reference', target, backward)]:
+            if not o3d.io.write_point_cloud(str(output / f'{name}_residuals.ply'), make_cloud(pts, cmap(norm(d))[:, :3])):
+                raise RuntimeError('Point cloud export failed')
     # use shared bounds and the same projection for all poses in a pair
     combined = np.vstack((view, target))
     lo, hi = combined.min(axis=0), combined.max(axis=0)
@@ -125,7 +126,7 @@ def save_visuals(output, source, target, forward, backward, T, view):
             ax.scatter(pts[order, x], pts[order, y], c=d[order], cmap=cmap, norm=norm, s=.65, linewidths=0, rasterized=True)
             ax.set(xlim=(lo[x]-.1, hi[x]+.1), ylim=(lo[y]-.1, hi[y]+.1), aspect='equal', title=f'{label} | {plane}', xlabel='XYZ'[x], ylabel='XYZ'[y])
     fig.colorbar(plt.cm.ScalarMappable(norm=norm, cmap=cmap), ax=axes, label='Nearest-neighbor distance (coordinate units)', extend='max', shrink=.8)
-    fig.savefig(output / 'residuals.png', dpi=180)
+    fig.savefig(output / filename, dpi=180)
     plt.close(fig)
 
 

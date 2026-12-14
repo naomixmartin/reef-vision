@@ -6,6 +6,7 @@ import numpy as np
 
 from reefvision.io import load_mesh
 from reefvision.dataset import REEFS
+from reefvision.analysis_geometry import add_geometry_flags, geometry_paths, geometry_name
 from reefvision.structural_change import compare_surfaces, quantify_change
 
 
@@ -58,13 +59,13 @@ def print_metrics(metrics):
 
 
 def evaluate_pair(args):
-    """Quantify structural changes between two isolated reef meshes."""
-    INPUT = ROOT / "data/processed" / args.reef / "isolated/reference_2019"
+    """Quantify structural changes between two selected registered meshes."""
+    paths = geometry_paths(args.reef, args.segment_seabed, args.isolate_reef, (args.before, args.after))
     OUTPUT = ROOT / "outputs/quantification" / args.reef
     OUTPUT.mkdir(parents=True, exist_ok=True)
 
-    before = load_mesh(INPUT / f"{args.reef}_{args.before}_to_2019_reef.ply")
-    after = load_mesh(INPUT / f"{args.reef}_{args.after}_to_2019_reef.ply")
+    before = load_mesh(paths[args.before])
+    after = load_mesh(paths[args.after])
 
     if args.inspect_topology:
         inspect_mesh(before, args.before)
@@ -80,8 +81,7 @@ def evaluate_pair(args):
     metrics = quantify_change(forward, backward, args.threshold)
 
     metrics["reef"] = args.reef
-    metadata = [json.loads((INPUT / f"{args.reef}_{year}_to_2019_isolation.json").read_text()) for year in (args.before, args.after)]
-    metrics["geometry"] = "isolated_reef" if all(m.get("segmentation_success", True) for m in metadata) else "full_mesh_fallback"
+    metrics["geometry"] = geometry_name(args.segment_seabed, args.isolate_reef)
     metrics["before_year"] = args.before
     metrics["after_year"] = args.after
     metrics["n_points"] = args.n_points
@@ -113,6 +113,7 @@ def main():
     parser.add_argument("--inspect-topology", action="store_true")
     parser.add_argument("--no-plots", action="store_true")
     parser.add_argument("--no-show", action="store_true", help="Accepted for compatibility; plots are always saved without GUI windows.")
+    add_geometry_flags(parser)
     args = parser.parse_args()
 
     if (args.before is None) != (args.after is None):

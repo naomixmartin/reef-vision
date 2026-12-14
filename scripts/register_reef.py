@@ -1,5 +1,4 @@
 import argparse
-from types import SimpleNamespace
 import copy
 import json
 from pathlib import Path
@@ -9,12 +8,9 @@ import numpy as np
 import open3d as o3d
 
 from reefvision.io import load_mesh, save_point_cloud
-from reefvision.registration_pipeline import prepare_mesh, register_clouds, transform_cloud, make_transform, segment_registered_mesh
-from reefvision.seabed_segmentation import SeabedEstimationError, extract_mesh
-from scripts.segment_seabed import save_results, print_results
+from reefvision.registration_pipeline import prepare_mesh, register_clouds, transform_cloud, make_transform
 from reefvision.dataset import REEFS, mesh_paths
-from reefvision.preprocessing import preprocess_mesh
-from reefvision.registration_pipeline import N_POINTS, FINE_VOXEL, FINE_NORMAL_K, SEED
+from reefvision.analysis_geometry import add_geometry_flags, geometry_paths
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -111,65 +107,6 @@ def print_registration(result):
     print(result["T"])
 
 
-def save_isolated_data(year, reference, output, args):
-    """Save segmentation and isolation products in the common reference frame."""
-    reef = args.reef
-    prefix = f"{reef}_{year}_to_{reference}"
-    mesh = load_mesh(output / f"{prefix}.ply")
-
-    start = perf_counter()
-    fallback = None
-    try:
-        segmentation, isolation = segment_registered_mesh(mesh, args.removal_threshold, args.normal_angle, args.max_plane_angle, args.n_iterations)
-    except SeabedEstimationError as error:
-        fallback = str(error)
-    if fallback is not None:
-        print(f"Warning: {year}: {fallback}; retaining full geometry")
-        area = mesh.get_surface_area()
-        isolation = {"reef": mesh, "debris": extract_mesh(mesh, np.zeros(len(mesh.triangles), dtype=bool)), "reef_area": area, "debris_area": 0.0, "retained_pct": 100.0}
-        segmentation = {"reef": mesh}
-
-    runtime = perf_counter() - start
-
-    base = output.parent.parent if output.parent.name == "registered" else output.parent
-    segmented = base / "segmented" / output.name
-    isolated = base / "isolated" / output.name
-
-    segmented.mkdir(parents=True, exist_ok=True)
-    isolated.mkdir(parents=True, exist_ok=True)
-
-    settings = SimpleNamespace(reef=args.reef, output=segmented, plane_threshold=0.02, removal_threshold=args.removal_threshold, normal_angle=args.normal_angle, max_plane_angle=args.max_plane_angle, n_points=100_000, n_iterations=args.n_iterations)
-
-    if fallback is None:
-        print_results(year, segmentation, runtime)
-        save_results(year, segmentation, runtime, settings)
-    else:
-        for path in segmented.glob(f"{prefix}_*"):
-            path.unlink()
-
-    for name in ["reef", "debris"]:
-        path = isolated / f"{prefix}_{name}.ply"
-
-        if len(isolation[name].triangles):
-            if not o3d.io.write_triangle_mesh(str(path), isolation[name]):
-                raise RuntimeError(f"Failed to save {path}")
-
-        elif path.exists():
-            path.unlink()
-
-    reef = isolation["reef"]
-    cloud = preprocess_mesh(np.asarray(reef.vertices), np.asarray(reef.triangles), np.asarray(reef.vertex_normals), N_POINTS, FINE_VOXEL, FINE_NORMAL_K, SEED)
-    cloud.update(year=year, reference_year=reference, T=np.load(output / f"{prefix}_transform.npy"))
-    save_point_cloud(isolated / f"{prefix}_reef.npz", cloud)
-
-    metadata = {key: value for key, value in isolation.items() if key not in ["reef", "debris"]}
-    metadata.update(segmentation_success=fallback is None, fallback_reason=fallback, geometry="isolated_reef" if fallback is None else "full_mesh_fallback", year=year, original_triangles=len(segmentation["reef"].triangles), reef_triangles=len(reef.triangles), debris_triangles=len(isolation["debris"].triangles), segmentation_and_isolation_runtime=runtime)
-
-    (isolated / f"{prefix}_isolation.json").write_text(json.dumps(metadata, indent=4))
-
-    print(f"Isolated reef saved: {isolated / (prefix + '_reef.ply')}")
-
-
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--reference", type=int, choices=YEARS, default=2019)
@@ -180,6 +117,7 @@ def main():
     parser.add_argument("--normal-angle", type=float, default=45)
     parser.add_argument("--max-plane-angle", type=float, default=15)
     parser.add_argument("--n-iterations", type=int, default=5000)
+    add_geometry_flags(parser)
     args = parser.parse_args()
     if args.reference != 2019:
         parser.error("Segmentation is validated only in the 2019 reference frame")
@@ -226,8 +164,8 @@ def main():
         save_registered_data(mesh, source["fine"], result["T"], year, args.reference, output, args.reef)
         save_registration_summary(result, year, args.reference, output, args.reef)
 
-    for year in dict.fromkeys([args.reference, *args.years]):
-        save_isolated_data(year, args.reference, output, args)
+    if args.segment_seabed or args.isolate_reef:
+        geometry_paths(args.reef, args.segment_seabed, args.isolate_reef, tuple(dict.fromkeys([args.reference, *args.years])), registered=output, removal_threshold=args.removal_threshold, normal_angle=args.normal_angle, max_plane_angle=args.max_plane_angle, n_iterations=args.n_iterations)
 
     print(f"\nTotal pipeline runtime: {perf_counter() - start:.2f}s")
     print(f"Registered data saved to {output}")

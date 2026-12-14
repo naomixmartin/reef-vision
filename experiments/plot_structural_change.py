@@ -32,8 +32,8 @@ def load_results(directory):
         with open(path) as file:
             result = json.load(file)
 
-        if result.get("geometry") not in ("isolated_reef", "full_mesh_fallback"):
-            raise ValueError(f"Archive old full-mesh results before plotting: {path}")
+        if result.get("geometry") not in ("registered_full", "largest_only", "segmented_reef", "isolated_reef", "full_mesh_fallback"):
+            raise ValueError(f"Unknown geometry: {path}")
 
         pair = (result["before_year"], result["after_year"])
         results[pair] = result
@@ -45,7 +45,9 @@ def load_results(directory):
 
     chronological = [results[pair] for pair in INTERVALS]
 
-    thresholds = {result["threshold"] for result in chronological}
+    if len({result.get("geometry") for result in results.values()}) != 1:
+        raise ValueError("Temporal comparisons use different geometry configurations")
+    thresholds = {result["threshold"] for result in results.values()}
 
     if len(thresholds) != 1:
         raise ValueError("Temporal comparisons use different thresholds")

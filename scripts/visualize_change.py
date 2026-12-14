@@ -89,7 +89,7 @@ def save_figure(before, after, args, path):
     handles = [Line2D([], [], marker="o", linestyle="none", color=color, label=label, markersize=7) for color, label in [(MATCHED, "Matched geometry"), (EARLIER, "Unmatched earlier geometry"), (LATER, "Unmatched later geometry")]]
     fig.suptitle(f"{args.reef}: Structural change, {args.before}–{args.after}", fontsize=17, y=0.96)
     fig.legend(handles=handles, loc="lower center", ncol=3, frameon=False, bbox_to_anchor=(0.5, 0.065))
-    fig.text(0.5, 0.035, f"Distance threshold: {args.threshold:g} coordinate units | {args.view.capitalize()} view", ha="center", fontsize=10)
+    fig.text(0.5, 0.035, f"{args.geometry.replace('_', ' ').capitalize()} | Threshold: {args.threshold:g} coordinate units | {args.view.capitalize()} view", ha="center", fontsize=10)
     fig.subplots_adjust(left=0.025, right=0.975, bottom=0.15, top=0.89, wspace=0.025)
 
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -107,6 +107,7 @@ def main():
     parser.add_argument("--mode", choices=["side-by-side", "overlay"], default="side-by-side")
     parser.add_argument("--save", action="store_true", help="Export a PNG instead of opening the interactive viewer.")
     parser.add_argument("--view", choices=["top", "oblique"], default="top", help="Camera orientation for PNG export.")
+    parser.add_argument("--output", type=Path, help="Optional PNG destination.")
     args = parser.parse_args()
 
     directory = ROOT / "outputs/quantification" / args.reef
@@ -115,8 +116,10 @@ def main():
     with open(directory / f"{prefix}_metrics.json") as file:
         metrics = json.load(file)
 
-    if metrics.get("geometry") != "isolated_reef":
-        raise ValueError("Run quantification on the isolated reef meshes first")
+    if metrics.get("geometry") not in ("registered_full", "largest_only", "segmented_reef", "isolated_reef", "full_mesh_fallback"):
+        raise ValueError("Unknown quantification geometry")
+
+    args.geometry = metrics["geometry"]
 
     if args.threshold is None:
         args.threshold = metrics["threshold"]
@@ -138,7 +141,7 @@ def main():
         if args.threshold != metrics["threshold"]:
             suffix += f"_threshold_{args.threshold:g}"
         path = ROOT / "results/quantification" / args.reef / "figures" / f"{args.before}_{args.after}_change{suffix}.png"
-        save_figure(before, after, args, path)
+        save_figure(before, after, args, args.output or path)
         return
 
     import open3d as o3d
