@@ -1,0 +1,12 @@
+{
+  "reef": "C2",
+  "n_eval": 100000,
+  "seed_base": 10042,
+  "geometry": "registered_full",
+  "reference_z_quantiles": [
+    -4.541907279134014,
+    -4.234857829529583
+  ],
+  "method": "production_icp",
+  "metric": "bidirectional nearest-neighbor point distances"
+}
