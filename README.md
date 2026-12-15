@@ -78,16 +78,29 @@ C3 experienced the largest net loss, with 63.3% of its 2019 surface samples unma
 </p>
 
 *Post-storm structural change in C3 and C5. Gray: matched surfaces; red: unmatched earlier geometry (candidate loss); green: unmatched later geometry (candidate gain).*
+### Structural complexity and recovery
 
 ### Structural complexity and recovery
 
-Recovery is not necessarily the replacement of lost surface area. C1, for example, showed almost no net area recovery but regained approximately **89% of its initial fractal dimension decrease and 81% of its rugosity decrease** by 2022 in the full-mesh complexity experiment.
+Recovery is not necessarily the replacement of lost surface area. Changes in geometric complexity provide additional insight into how reef structures develop following disturbance. Across all five reefs, fractal dimension and rugosity decreased following the storm and exhibited varying degrees of recovery between 2020 and 2022.
+
+| Reef | Fractal dimension loss (2019–2020) | Fractal dimension gain (2020–2022) | Rugosity loss (2019–2020) | Rugosity gain (2020–2022) |
+|---|---:|---:|---:|---:|
+| C1 | −1.31% | +1.19% | −15.74% | +15.12% |
+| C2 | −1.30% | +0.76% | −24.53% | +2.44% |
+| C3 | −2.75% | +1.32% | −32.40% | +8.25% |
+| C4 | −4.07% | +2.13% | −23.01% | +20.56% |
+| C5 | −2.73% | +2.32% | −24.14% | +23.58% |
+
+While C3 and C4 experienced the greatest reductions in rugosity and fractal dimension, respectively, C5 exhibited the largest subsequent percentage increases in both metrics. C1 presents a particularly interesting case: despite almost no net surface area recovery, it regained approximately **89% of its initial fractal dimension decrease and 81% of its rugosity decrease** by 2022.
 
 <p align="center">
   <img src="results/complexity/C1/temporal_complexity.png" width="760" alt="C1 structural complexity across the three surveys">
 </p>
 
-These findings illustrate the complementary roles of spatial change detection and complexity analysis. They are consistent with the general loss-and-recovery pattern reported in the [original reef study](https://doi.org/10.1016/j.scitotenv.2023.164629).
+*Temporal evolution of structural complexity in C1. Fractal dimension and rugosity exhibit substantial recovery by 2022, despite negligible net surface area recovery, while normal dispersion partially returns toward its pre-storm value.*
+
+These findings illustrate the complementary roles of spatial change detection and complexity analysis. Structural complexity measurements capture geometric changes that would otherwise be overlooked by surface area measurements alone. The observed trends are consistent with the general loss-and-recovery pattern reported in the [original reef study](https://doi.org/10.1016/j.scitotenv.2023.164629).
 
 **Limitations:** unmatched geometry can arise from physical damage, growth, sediment displacement, differences in reconstruction coverage, or residual alignment error. No independent ground-truth temporal transformations are available. The measurements therefore describe geometric change, not confirmed biological loss or growth.
 
