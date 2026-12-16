@@ -217,13 +217,15 @@ def train(args):
     train_dataset = CoralPatchDataset("train", root=args.data_root)
     val_dataset = CoralPatchDataset("val", root=args.data_root)
 
-    train_loader = make_dataloader(train_dataset, batch_size=args.batch_size, num_workers=args.num_workers, balanced=True)
+    train_loader = make_dataloader(train_dataset, batch_size=args.batch_size, num_workers=args.num_workers, balanced=True, seed=args.seed)
     val_loader = make_dataloader(val_dataset, batch_size=args.batch_size, num_workers=args.num_workers)
 
     print(f"Training annotations: {len(train_dataset):,}")
     print(f"Validation annotations: {len(val_dataset):,}")
     print(f"Training classes: {train_dataset.class_counts()}")
     print(f"Validation classes: {val_dataset.class_counts()}")
+    print(f"Training samples per epoch: {len(train_loader.sampler):,}")
+    print(f"Training classes per epoch: {train_loader.sampler.class_counts()}")
 
     model = build_model(args.architecture, pretrained=args.resume is None and not args.no_pretrained).to(device)
     criterion = nn.CrossEntropyLoss()
@@ -264,6 +266,8 @@ def train(args):
 
     try:
         for epoch in range(start_epoch, args.epochs + 1):
+            train_loader.sampler.set_epoch(epoch - 1)
+
             learning_rate = optimizer.param_groups[0]["lr"]
 
             train_metrics = run_epoch(model, train_loader, criterion, device, optimizer=optimizer, scaler=scaler)

@@ -9,7 +9,7 @@ import tarfile
 import pandas as pd
 import torch
 from PIL import Image
-from torch.utils.data import DataLoader, Dataset, WeightedRandomSampler
+from torch.utils.data import DataLoader, Dataset, Sampler
 from torchvision import transforms
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -161,29 +161,85 @@ class CoralPatchDataset(Dataset):
         return {name: int(counts[i]) for i, name in enumerate(CLASSES)}
 
 
-def make_balanced_sampler(dataset):
-    """Sample classes approximately equally without modifying dataset splits."""
-    counts = torch.bincount(dataset.labels, minlength=len(CLASSES)).float()
+class RotatingUndersamplingSampler(Sampler):
+    """Rotate through majority-class samples while retaining all minority-class samples."""
 
-    if (counts == 0).any():
-        raise ValueError("Balanced sampling requires all three classes.")
+    def __init__(self, dataset, seed=42):
+        self.seed = seed
+        self.epoch = 0
 
-    class_weights = 1.0 / counts
-    sample_weights = class_weights[dataset.labels]
+        counts = torch.bincount(dataset.labels, minlength=len(CLASSES))
 
-    return WeightedRandomSampler(
-        weights=sample_weights.double(),
-        num_samples=len(dataset),
-        replacement=True
-    )
+        if (counts == 0).any():
+            raise ValueError("Balanced sampling requires all three classes.")
+
+        self.majority_class = int(counts.argmax().item())
+
+        self.majority_indices = torch.where(dataset.labels == self.majority_class)[0]
+        self.minority_indices = torch.where(dataset.labels != self.majority_class)[0]
+        self._minority_labels = dataset.labels[self.minority_indices]
+
+        minority_counts = [int(counts[i]) for i in range(len(CLASSES)) if i != self.majority_class]
+
+        self.majority_count = len(self.majority_indices)
+        self.samples_per_epoch = max(minority_counts)
+        self.epoch_size = len(self.minority_indices) + self.samples_per_epoch
+
+        # establish a reproducible ordering of the majority-class pool
+        generator = torch.Generator().manual_seed(self.seed)
+        permutation = torch.randperm(self.majority_count, generator=generator)
+        self.majority_indices = self.majority_indices[permutation]
+
+    def set_epoch(self, epoch):
+        """Set the epoch used to determine the majority-class subset."""
+        if epoch < 0:
+            raise ValueError("Epoch cannot be negative.")
+
+        self.epoch = epoch
+
+    def __len__(self):
+        return self.epoch_size
+
+    def __iter__(self):
+        # select the next contiguous subset, wrapping around when necessary
+        start = (self.epoch * self.samples_per_epoch) % self.majority_count
+        positions = (torch.arange(self.samples_per_epoch) + start) % self.majority_count
+
+        selected_majority = self.majority_indices[positions]
+
+        # retain all minority samples and the selected majority samples
+        indices = torch.cat((self.minority_indices, selected_majority))
+
+        # shuffle the combined samples independently each epoch
+        generator = torch.Generator().manual_seed(self.seed + self.epoch + 1)
+        permutation = torch.randperm(len(indices), generator=generator)
+
+        return iter(indices[permutation].tolist())
+
+    def class_counts(self):
+        """Return the number of samples from each class used per epoch."""
+        counts = torch.bincount(
+            torch.cat((
+                torch.full((self.samples_per_epoch,), self.majority_class, dtype=torch.long),
+                self._minority_labels
+            )),
+            minlength=len(CLASSES)
+        )
+
+        return {name: int(counts[i]) for i, name in enumerate(CLASSES)}
 
 
-def make_dataloader(dataset, batch_size=32, num_workers=2, balanced=False, shuffle=None):
+def make_balanced_sampler(dataset, seed=42):
+    """Construct a rotating majority-class undersampling sampler."""
+    return RotatingUndersamplingSampler(dataset, seed=seed)
+
+
+def make_dataloader(dataset, batch_size=32, num_workers=2, balanced=False, shuffle=None, seed=42):
     """Construct a DataLoader with optional class-balanced training sampling."""
     if balanced and dataset.split != "train":
         raise ValueError("Balanced sampling is only supported for training.")
 
-    sampler = make_balanced_sampler(dataset) if balanced else None
+    sampler = make_balanced_sampler(dataset, seed=seed) if balanced else None
 
     if shuffle is None:
         shuffle = dataset.split == "train" and sampler is None
