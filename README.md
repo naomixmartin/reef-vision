@@ -49,14 +49,14 @@ C5 was the initial development and validation reef. The following controlled tem
 The custom RANSAC stage was approximately **2.2× faster on average** (0.123 s vs. 0.266 s) in this benchmark, while achieving lower alignment RMSE for all three pairs. This comparison concerns the RANSAC stage, not total pipeline runtime.
 
 <p align="center">
-  <img src="results/registration/C5/figures/2020_to_2019_residuals.png" width="760" alt="C5 bidirectional registration residuals after ICP">
+  <img src="results/geometry/registration/C5/figures/2020_to_2019_residuals.png" width="760" alt="C5 bidirectional registration residuals after ICP">
 </p>
 
 *Final alignment residuals for C5, 2020 versus 2019. Blue indicates closely aligned surfaces, while warmer colors indicate larger geometric discrepancies. Most of the substantial discrepancies are concentrated around the seabed, with strong alignment across the main reef structure. Residuals reflect actual structural changes as well as registration and reconstruction uncertainty.*
 
 The same pipeline was applied to all five reefs (15 meshes, 10 reference-frame registrations). All ten registrations were reviewed and accepted using geometric diagnostics and visual inspection. Registration quality varied across reefs, with larger residuals generally associated with substantial structural changes between survey years. For the more severely changed C1 reef, hyperparameter and region-restricted registration experiments found little improvement over the original solution, while approximately 85% of squared residual error was concentrated in the lower reef region.
 
-[All registration diagnostics](results/registration/) · [Pipeline quality reports](results/pipeline_status/)
+[All registration diagnostics](results/geometry/registration/) · [Pipeline quality reports](results/geometry/pipeline_status/)
 
 ### Structural change across reefs
 
@@ -73,13 +73,11 @@ The full registered meshes reveal substantial differences in storm impact and su
 C3 experienced the largest net loss, with 63.3% of its 2019 surface samples unmatched in 2020. In contrast, C5 regained approximately **55% of its initial net surface area loss** by 2022.
 
 <p align="center">
-  <img src="results/quantification/C3/figures/2019_2020_change_oblique.png" width="49%" alt="C3 post-storm structural change">
-  <img src="results/quantification/C5/figures/2019_2020_change_oblique.png" width="49%" alt="C5 post-storm structural change">
+  <img src="results/geometry/quantification/C3/figures/2019_2020_change_oblique.png" width="49%" alt="C3 post-storm structural change">
+  <img src="results/geometry/quantification/C5/figures/2019_2020_change_oblique.png" width="49%" alt="C5 post-storm structural change">
 </p>
 
 *Post-storm structural change in C3 and C5. Gray: matched surfaces; red: unmatched earlier geometry (candidate loss); green: unmatched later geometry (candidate gain).*
-### Structural complexity and recovery
-
 ### Structural complexity and recovery
 
 Recovery is not necessarily the replacement of lost surface area. Changes in geometric complexity provide additional insight into how reef structures develop following disturbance. Across all five reefs, fractal dimension and rugosity decreased following the storm and exhibited varying degrees of recovery between 2020 and 2022.
@@ -95,7 +93,7 @@ Recovery is not necessarily the replacement of lost surface area. Changes in geo
 While C3 and C4 experienced the greatest reductions in rugosity and fractal dimension, respectively, C5 exhibited the largest subsequent percentage increases in both metrics. C1 presents a particularly interesting case: despite almost no net surface area recovery, it regained approximately **89% of its initial fractal dimension decrease and 81% of its rugosity decrease** by 2022.
 
 <p align="center">
-  <img src="results/complexity/C1/temporal_complexity.png" width="760" alt="C1 structural complexity across the three surveys">
+  <img src="results/geometry/complexity/C1/temporal_complexity.png" width="760" alt="C1 structural complexity across the three surveys">
 </p>
 
 *Temporal evolution of structural complexity in C1. Fractal dimension and rugosity exhibit substantial recovery by 2022, despite negligible net surface area recovery, while normal dispersion partially returns toward its pre-storm value.*
@@ -110,15 +108,15 @@ Python 3.11; NumPy, SciPy, Open3D, Shapely, pandas and Matplotlib. Download the 
 
 ```bash
 conda activate reef-vision
-python -u -m scripts.run_all --reef all
+python -u -m scripts.geometry.run_all --reef all
 ```
 
 To regenerate the measurements and figures using existing registered meshes:
 
 ```bash
-python -u -m scripts.run_all --reef all --skip-registration-pipeline --archive-existing
+python -u -m scripts.geometry.run_all --reef all --skip-registration-pipeline --archive-existing
 ```
 
 Optional flags: `--segment-seabed`, `--isolate-reef`.
 
-Final numerical results and figures are organized under [`results/`](results/): registration diagnostics, structural change, structural complexity, and pipeline quality reports. Supporting validation and ablation experiments are maintained in `experiments/` and their outputs in `outputs/`.
+Final numerical results and figures are organized under [`results/geometry/`](results/geometry/): registration diagnostics, structural change, structural complexity, and pipeline quality reports. Supporting validation and ablation experiments are maintained in `experiments/geometry/` and their outputs in `outputs/`.
