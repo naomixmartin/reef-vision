@@ -1,3 +1,4 @@
+
 """Train and resume a three-class coral bleaching classifier."""
 
 from pathlib import Path
@@ -9,6 +10,7 @@ import torch
 from sklearn.metrics import accuracy_score, confusion_matrix, precision_recall_fscore_support
 from torch import nn
 from torchvision.models import EfficientNet_B0_Weights, ResNet50_Weights, efficientnet_b0, resnet50
+from tqdm.auto import tqdm
 
 from reefvision.bleaching.data_loader import CLASSES, CoralPatchDataset, make_dataloader
 
@@ -80,16 +82,21 @@ def compute_metrics(targets, predictions):
     }
 
 
-def run_epoch(model, loader, criterion, device, optimizer=None, scaler=None):
-    """Execute one training or validation epoch."""
+def run_epoch(model, loader, criterion, device, optimizer=None, scaler=None, epoch=None, total_epochs=None):
+    """Execute an epoch with live batch progress and running loss."""
     training = optimizer is not None
     model.train(training)
 
     total_loss = 0.0
+    total_samples = 0
     targets = []
     predictions = []
 
-    for images, labels in loader:
+    phase = "Train" if training else "Val"
+    description = f"Epoch {epoch}/{total_epochs} {phase}" if epoch is not None else phase
+    progress = tqdm(loader, desc=description, total=len(loader), dynamic_ncols=True, leave=False)
+
+    for images, labels in progress:
         images = images.to(device, non_blocking=True)
         labels = labels.to(device, non_blocking=True)
 
@@ -110,12 +117,17 @@ def run_epoch(model, loader, criterion, device, optimizer=None, scaler=None):
                     loss.backward()
                     optimizer.step()
 
-        total_loss += loss.item() * labels.size(0)
+        batch_size = labels.size(0)
+        total_loss += loss.item() * batch_size
+        total_samples += batch_size
+
         targets.extend(labels.detach().cpu().tolist())
         predictions.extend(logits.detach().argmax(dim=1).cpu().tolist())
 
+        progress.set_postfix(loss=f"{total_loss / total_samples:.4f}")
+
     metrics = compute_metrics(targets, predictions)
-    metrics["loss"] = total_loss / len(targets)
+    metrics["loss"] = total_loss / total_samples
 
     return metrics
 
@@ -202,7 +214,7 @@ def load_checkpoint(path, model, optimizer, scheduler, scaler, device, architect
 
 
 def train(args):
-    """Train a coral bleaching classifier with validation-based checkpoint selection and resumption."""
+    """Train a coral classifier with validation-based selection and checkpoint resumption."""
     set_seed(args.seed)
 
     device = get_device()
@@ -269,11 +281,16 @@ def train(args):
             train_loader.sampler.set_epoch(epoch - 1)
 
             learning_rate = optimizer.param_groups[0]["lr"]
+            print(f"\nEpoch {epoch}/{args.epochs} | LR={learning_rate:.2e}", flush=True)
 
-            train_metrics = run_epoch(model, train_loader, criterion, device, optimizer=optimizer, scaler=scaler)
-            val_metrics = run_epoch(model, val_loader, criterion, device)
+            train_metrics = run_epoch(model, train_loader, criterion, device, optimizer=optimizer, scaler=scaler, epoch=epoch, total_epochs=args.epochs)
+            val_metrics = run_epoch(model, val_loader, criterion, device, epoch=epoch, total_epochs=args.epochs)
 
             scheduler.step(val_metrics["macro_f1"])
+            updated_learning_rate = optimizer.param_groups[0]["lr"]
+
+            if updated_learning_rate < learning_rate:
+                print(f"Learning rate reduced: {learning_rate:.2e} -> {updated_learning_rate:.2e}", flush=True)
 
             record = {
                 "epoch": epoch,
@@ -327,8 +344,14 @@ def train(args):
                 f"acc={val_metrics['accuracy']:.4f} "
                 f"F1={val_metrics['macro_f1']:.4f} "
                 f"bal_acc={val_metrics['balanced_accuracy']:.4f} | "
-                f"LR={learning_rate:.2e}"
+                f"LR={updated_learning_rate:.2e}"
                 f"{' | Best' if improved else ''}",
+                flush=True
+            )
+
+            print(
+                "Validation class accuracies: " +
+                " | ".join(f"{name}={val_metrics['per_class'][name]['recall']:.2%}" for name in CLASSES),
                 flush=True
             )
 
