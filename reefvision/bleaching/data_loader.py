@@ -24,14 +24,13 @@ IMAGENET_STD = (0.229, 0.224, 0.225)
 
 
 def get_transforms(split):
-    """Build geometric training augmentations or deterministic evaluation transforms."""
+    """Build training augmentations or deterministic evaluation transforms."""
     if split == "train":
         return transforms.Compose([
             transforms.RandomHorizontalFlip(),
             transforms.RandomVerticalFlip(),
-            transforms.RandomApply([transforms.ColorJitter(brightness=0.1, contrast=0.1)], p=0.5),
+            transforms.RandomApply([transforms.ColorJitter(brightness=0.2, contrast=0.15)], p=0.5),
             transforms.RandomApply([transforms.ColorJitter(saturation=0.05)], p=0.3),
-            transforms.RandomApply([transforms.GaussianBlur(kernel_size=3, sigma=(0.1, 0.35))], p=0.1),
             transforms.ToTensor(),
             transforms.Normalize(IMAGENET_MEAN, IMAGENET_STD)
         ])
