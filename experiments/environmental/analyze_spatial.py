@@ -1,5 +1,5 @@
 
-"""Compare site-level bleaching estimates from ReefVision and CoralNet."""
+"""Evaluate site-level bleaching estimates and thermal-stress associations."""
 
 from pathlib import Path
 
@@ -11,43 +11,51 @@ ROOT = Path(__file__).resolve().parents[2]
 DATA_ROOT = ROOT / "outputs/environmental"
 
 
+def analyze(df, label):
+    """Compare model prevalence estimates and DHW correlations."""
+    print(f"\n{'=' * 55}\n{label}\n{'=' * 55}")
+    print(f"Sites: {len(df)}")
+
+    for model in ["reefvision", "coralnet"]:
+        valid = df.dropna(subset=["human_prevalence", f"{model}_prevalence"])
+        error = valid[f"{model}_prevalence"] - valid["human_prevalence"]
+
+        print(f"\n{model.upper()} PREVALENCE ESTIMATION")
+        print(f"MAE: {error.abs().mean():.4f}")
+        print(f"Bias: {error.mean():+.4f}")
+        print(f"RMSE: {np.sqrt(np.mean(error ** 2)):.4f}")
+
+    print("\nDHW CORRELATIONS")
+    for source in ["human", "reefvision", "coralnet"]:
+        valid = df.dropna(subset=["dhw", f"{source}_prevalence"])
+        rho = valid["dhw"].corr(valid[f"{source}_prevalence"], method="spearman")
+        print(f"{source.capitalize()}: rho={rho:.3f} (n={len(valid)})")
+
+
 def main():
     predictions = pd.read_csv(DATA_ROOT / "site_bleaching_predictions.csv")
-    conditions = pd.read_csv(DATA_ROOT / "test_site_conditions.csv")
+    conditions = pd.read_csv(DATA_ROOT / "test_site_conditions_filled.csv")
 
-    # merge bleaching estimates with satellite conditions
     df = predictions.merge(
-        conditions[["site", "date", "latitude", "longitude", "sst", "dhw"]],
+        conditions[["site", "date", "latitude", "longitude", "sst", "dhw", "substituted", "grid_distance_km"]],
         on=["site", "date"],
         how="left",
         validate="one_to_one"
     )
 
-    df.to_csv(DATA_ROOT / "spatial_analysis.csv", index=False)
+    # focus on the primary 2019 survey
+    df["date"] = pd.to_datetime(df["date"])
+    df = df[df["date"].dt.year == 2019].copy()
+    df["substituted"] = df["substituted"].fillna(False).astype(bool)
 
-    # compare model estimates against human annotations
-    print("BLEACHING PREVALENCE ESTIMATION")
-    for model in ["reefvision", "coralnet"]:
-        valid = df.dropna(subset=["human_prevalence", f"{model}_prevalence"])
-        errors = valid[f"{model}_prevalence"] - valid["human_prevalence"]
+    df.to_csv(DATA_ROOT / "spatial_analysis_2019.csv", index=False)
 
-        print(f"\n{model.upper()}")
-        print(f"Sites: {len(valid)}")
-        print(f"MAE: {errors.abs().mean():.4f}")
-        print(f"Bias: {errors.mean():+.4f}")
-        print(f"RMSE: {np.sqrt(np.mean(errors ** 2)):.4f}")
+    analyze(df, "ALL 2019 SITES")
+    analyze(df[~df["substituted"]], "WITHOUT SUBSTITUTED SITES")
+    analyze(df[df["human_coral_points"] >= 10], "SITES WITH >= 10 CORAL POINTS")
+    analyze(df[df["human_coral_points"] >= 30], "SITES WITH >= 30 CORAL POINTS")
 
-    # assess observed association between bleaching and thermal stress
-    valid = df.dropna(subset=["human_prevalence", "dhw"])
-    print("\nBLEACHING VS. THERMAL STRESS")
-    print(f"Sites with both measurements: {len(valid)}")
-
-    for source in ["human", "reefvision", "coralnet"]:
-        sample = valid.dropna(subset=[f"{source}_prevalence"])
-        rho = sample["dhw"].corr(sample[f"{source}_prevalence"], method="spearman")
-        print(f"{source.capitalize()} Spearman correlation with DHW: {rho:.3f}")
-
-    print(f"\nSaved: {DATA_ROOT / 'spatial_analysis.csv'}")
+    print(f"\nSaved: {DATA_ROOT / 'spatial_analysis_2019.csv'}")
 
 
 if __name__ == "__main__":
