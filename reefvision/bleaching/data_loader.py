@@ -5,7 +5,7 @@ from collections import OrderedDict
 from io import BytesIO
 from pathlib import Path
 import tarfile
-
+import numpy as np
 import pandas as pd
 import torch
 from PIL import Image
@@ -23,6 +23,21 @@ IMAGENET_MEAN = (0.485, 0.456, 0.406)
 IMAGENET_STD = (0.229, 0.224, 0.225)
 
 
+class RGBChannelJitter:
+    """Apply independent multiplicative gains to RGB channels."""
+
+    def __init__(self, low=0.85, high=1.15):
+        self.low = low
+        self.high = high
+
+    def __call__(self, image):
+        array = np.asarray(image).astype(np.float32)
+        gains = np.random.uniform(self.low, self.high, size=3)
+        array = np.clip(array * gains, 0, 255).astype(np.uint8)
+        return Image.fromarray(array)
+
+
+
 def get_transforms(split):
     """Build training augmentations or deterministic evaluation transforms."""
     if split == "train":
@@ -30,7 +45,8 @@ def get_transforms(split):
             transforms.RandomHorizontalFlip(),
             transforms.RandomVerticalFlip(),
             transforms.RandomApply([transforms.ColorJitter(brightness=0.2, contrast=0.15)], p=0.5),
-            transforms.RandomApply([transforms.ColorJitter(saturation=0.05)], p=0.3),
+            transforms.RandomApply([RGBChannelJitter(low=0.85, high=1.15)], p=0.5),
+            transforms.RandomApply([transforms.ColorJitter(saturation=0.3)], p=0.5),
             transforms.ToTensor(),
             transforms.Normalize(IMAGENET_MEAN, IMAGENET_STD)
         ])
@@ -39,6 +55,7 @@ def get_transforms(split):
         transforms.ToTensor(),
         transforms.Normalize(IMAGENET_MEAN, IMAGENET_STD)
     ])
+
 
 
 class CoralPatchDataset(Dataset):
