@@ -79,8 +79,14 @@ def get_device():
     return torch.device("cpu")
 
 
-def build_model(architecture="efficientnet_b0", pretrained=True):
-    """Build a three-class classifier, optionally loading pretrained weights."""
+def build_model(architecture="efficientnet_b0", pretrained=True, pooling="cls"):
+    """Build a three-class classifier with selectable DINOv3 pooling."""
+    if pooling not in ("cls", "center"):
+        raise ValueError(f"Unsupported pooling: {pooling}")
+
+    if architecture != "dinov3_small" and pooling != "cls":
+        raise ValueError("Center pooling is supported only for DINOv3 Small.")
+
     if architecture == "efficientnet_b0":
         model = efficientnet_b0(weights=EfficientNet_B0_Weights.DEFAULT if pretrained else None)
         model.classifier[1] = nn.Linear(model.classifier[1].in_features, len(CLASSES))
@@ -91,7 +97,7 @@ def build_model(architecture="efficientnet_b0", pretrained=True):
 
     elif architecture == "dinov3_small":
         from reefvision.bleaching.dinov3_model import Dinov3Classifier
-        model = Dinov3Classifier(num_classes=len(CLASSES), pretrained=pretrained)
+        model = Dinov3Classifier(num_classes=len(CLASSES), pretrained=pretrained, pooling=pooling)
 
     else:
         raise ValueError(f"Unsupported architecture: {architecture}")
@@ -227,6 +233,7 @@ def save_checkpoint(path, model, optimizer, scheduler, scaler, epoch, best_f1, b
         "rng_state": get_rng_state(),
         "classes": tuple(CLASSES),
         "architecture": args.architecture,
+        "pooling": args.pooling,
         "patch_size": 224,
         "normalization": "imagenet",
         "config": vars(args)
@@ -238,7 +245,7 @@ def save_checkpoint(path, model, optimizer, scheduler, scaler, epoch, best_f1, b
     temporary.replace(path)
 
 
-def load_checkpoint(path, model, optimizer, scheduler, scaler, device, architecture):
+def load_checkpoint(path, model, optimizer, scheduler, scaler, device, architecture, pooling="cls"):
     checkpoint = torch.load(path, map_location="cpu", weights_only=False)
 
     if checkpoint.get("architecture") != architecture:
@@ -246,6 +253,13 @@ def load_checkpoint(path, model, optimizer, scheduler, scaler, device, architect
 
     if tuple(checkpoint.get("classes", ())) != tuple(CLASSES):
         raise ValueError("Checkpoint class order does not match the dataset.")
+
+    previous_pooling = checkpoint.get("pooling", checkpoint.get("config", {}).get("pooling", "cls"))
+
+    if previous_pooling != pooling:
+        raise ValueError(
+            f"Cannot resume with changed pooling: checkpoint={previous_pooling}, requested={pooling}."
+        )
 
     required = {
         "model_state_dict", "optimizer_state_dict", "scheduler_state_dict",
@@ -269,7 +283,11 @@ def train(args):
     output = Path(args.output_dir) if args.output_dir is not None else OUTPUT / args.architecture
     output.mkdir(parents=True, exist_ok=True)
 
-    print(f"Device: {device} | Architecture: {args.architecture} | Sampling: {args.sampling} | Scheduler: {args.scheduler}", flush=True)
+    print(
+        f"Device: {device} | Architecture: {args.architecture} | Pooling: {args.pooling} "
+        f"| Sampling: {args.sampling} | Scheduler: {args.scheduler}",
+        flush=True
+    )
 
     if device.type == "cuda":
         print(f"GPU: {torch.cuda.get_device_name(0)}", flush=True)
@@ -303,7 +321,7 @@ def train(args):
         print(f"Sampling class counts: {train_loader.sampler.class_counts()}")
 
         use_pretrained = args.resume is None and args.pretrained_backbone is None and not args.no_pretrained
-        model = build_model(args.architecture, pretrained=use_pretrained)
+        model = build_model(args.architecture, pretrained=use_pretrained, pooling=args.pooling)
 
         if args.pretrained_backbone is not None:
             load_pretrained_backbone(model, args.pretrained_backbone)
@@ -330,14 +348,22 @@ def train(args):
         history = []
 
         if args.resume is not None:
-            checkpoint = load_checkpoint(args.resume, model, optimizer, scheduler, scaler, device, args.architecture)
+            checkpoint = load_checkpoint(
+                args.resume, model, optimizer, scheduler, scaler,
+                device, args.architecture, pooling=args.pooling
+            )
             previous = checkpoint.get("config", {})
 
             for name in ("sampling", "scheduler", "epochs", "learning_rate", "weight_decay", "batch_size", "seed"):
                 current = getattr(args, name)
-                expected = previous.get(name, "original" if name == "sampling" else "plateau" if name == "scheduler" else current)
+                expected = previous.get(
+                    name,
+                    "original" if name == "sampling" else "plateau" if name == "scheduler" else current
+                )
                 if expected != current:
-                    raise ValueError(f"Cannot resume with changed {name}: checkpoint={expected}, requested={current}.")
+                    raise ValueError(
+                        f"Cannot resume with changed {name}: checkpoint={expected}, requested={current}."
+                    )
 
             start_epoch = checkpoint["epoch"] + 1
             best_f1 = checkpoint["best_f1"]
@@ -437,6 +463,7 @@ def main():
     parser.add_argument("--data-root", type=Path, default=DATA_ROOT)
     parser.add_argument("--output-dir", type=Path, default=None)
     parser.add_argument("--architecture", choices=("efficientnet_b0", "resnet50", "dinov3_small"), default="efficientnet_b0")
+    parser.add_argument("--pooling", choices=("cls", "center"), default="cls")
     parser.add_argument("--resume", type=Path, default=None)
     parser.add_argument("--pretrained-backbone", type=Path, default=None)
     parser.add_argument("--epochs", type=int, default=25)
@@ -453,6 +480,9 @@ def main():
 
     if args.epochs < 1 or args.batch_size < 1 or args.patience < 1 or args.num_workers < 0:
         parser.error("Invalid training configuration.")
+
+    if args.architecture != "dinov3_small" and args.pooling != "cls":
+        parser.error("--pooling center requires --architecture dinov3_small.")
 
     if args.resume is not None and args.pretrained_backbone is not None:
         parser.error("Cannot combine --resume and --pretrained-backbone.")

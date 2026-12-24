@@ -29,7 +29,8 @@ def load_model(checkpoint_path, device):
     if tuple(checkpoint["classes"]) != tuple(CLASSES):
         raise ValueError("Checkpoint class order does not match the dataset.")
 
-    model = build_model(architecture=architecture, pretrained=False)
+    pooling = checkpoint.get("pooling", checkpoint.get("config", {}).get("pooling", "cls"))
+    model = build_model(architecture=architecture, pretrained=False, pooling=pooling)
     model.load_state_dict(checkpoint["model_state_dict"])
     model = model.to(device)
     model.eval()
