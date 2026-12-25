@@ -271,15 +271,17 @@ def pca_feature_map(model, hidden):
 
 def make_figure(example, original_image, model_results, output_path):
     n_models = len(model_results)
-    fig, axes = plt.subplots(n_models, 5, figsize=(20, 4 * n_models), squeeze=False)
+    fig, axes = plt.subplots(n_models, 4, figsize=(16, 4 * n_models), squeeze=False)
 
     true_label = str(example["class"])
     predictions = " | ".join(
-        f"{r['model_name'].title()}: {CLASSES[r['pred_idx']].title()} ({r['pred_conf']:.1%})"
+        f"{r['model_name'].upper()}: {CLASSES[r['pred_idx']].upper()} ({r['pred_conf']:.1%})"
         for r in model_results
     )
 
-    fig.suptitle(f"Ground truth: {true_label.title()} | {predictions}", fontsize=15, fontweight="bold", y=0.995)
+    group = example.get("example_group", "")
+    group_text = f" | Group: {group}" if group else ""
+    fig.suptitle(f"Ground truth: {true_label.upper()}{group_text} | {predictions}", fontsize=15, fontweight="bold", y=0.995)
 
     for row, result in enumerate(model_results):
         model_name = result["model_name"].replace("_", " ").title()
@@ -292,14 +294,12 @@ def make_figure(example, original_image, model_results, output_path):
         grad_pred = make_overlay(original_image, result["gradcam_pred_resized"])
         grad_bleached = make_overlay(original_image, result["gradcam_bleached_resized"])
         attn_overlay = make_overlay(original_image, result["attention_resized"])
-        pca_map = result["pca_resized"]
 
         images = [
             np.asarray(original_image).astype(np.float32) / 255.0,
             grad_pred,
             grad_bleached,
-            attn_overlay,
-            pca_map
+            attn_overlay
         ]
 
         source = "CLS token" if pooling == "cls" else "center tokens"
@@ -307,21 +307,17 @@ def make_figure(example, original_image, model_results, output_path):
             f"Original patch\nGround truth: {true_label}",
             f"Grad-CAM: predicted class\n{pred_name} ({pred_conf:.1%})",
             f"Grad-CAM: bleached class\nBleached probability: {bleached_conf:.1%}",
-            f"Attention from {source}",
-            "Patch-token PCA"
+            f"Attention from {source}"
         ]
 
-        for col, (ax, image, title) in enumerate(zip(axes[row], images, titles)):
+        for ax, image, title in zip(axes[row], images, titles):
             ax.imshow(image)
             ax.set_title(title, fontsize=10)
             ax.axis("off")
             h, w = image.shape[:2]
             draw_center_marker(ax, w, h)
 
-        axes[row, 0].set_ylabel(
-            f"{model_name}\n({pooling} pooling)",
-            fontsize=12, fontweight="bold", rotation=90, labelpad=15
-        )
+        axes[row, 0].set_ylabel(f"{model_name}\n({pooling} pooling)", fontsize=12, fontweight="bold", rotation=90, labelpad=15)
 
     fig.tight_layout(rect=(0.02, 0, 1, 0.92))
     fig.savefig(output_path, dpi=150, bbox_inches="tight")
@@ -403,15 +399,11 @@ def main():
                 grad_pred = token_gradcam(model, intermediate, logits, pred_idx)
                 grad_bleached = token_gradcam(model, intermediate, logits, CLASS_TO_IDX["bleached"])
                 attn = attention_map(model, outputs.attentions, pooling)
-                pca_map = pca_feature_map(model, outputs.last_hidden_state)
 
                 width, height = original.size
                 grad_pred_resized = resize_map(grad_pred, (width, height))
                 grad_bleached_resized = resize_map(grad_bleached, (width, height))
                 attn_resized = resize_map(attn, (width, height))
-                pca_resized = np.asarray(
-                    Image.fromarray((np.clip(pca_map, 0, 1) * 255).astype(np.uint8)).resize((width, height), resample=Image.BILINEAR)
-                ).astype(np.float32) / 255.0
 
                 model_results.append({
                     "model_name": model_name,
@@ -421,8 +413,7 @@ def main():
                     "bleached_conf": bleached_conf,
                     "gradcam_pred_resized": grad_pred_resized,
                     "gradcam_bleached_resized": grad_bleached_resized,
-                    "attention_resized": attn_resized,
-                    "pca_resized": pca_resized
+                    "attention_resized": attn_resized
                 })
 
                 summary_rows.append({
