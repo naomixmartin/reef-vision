@@ -131,7 +131,7 @@ The classification pipeline uses pretrained convolutional and vision transformer
 - **Class imbalance:** Rotating majority-class undersampling retains all healthy (5,639) and bleached (3,921) training annotations while randomly selecting 5,639 *other* annotations per epoch. This produces 15,199 samples per epoch, exposes the model to different majority-class examples over training, and avoids permanently discarding most of the dataset. Validation and test distributions remain unchanged to reflect the original class frequencies.
 - **Color augmentation:** Standard brightness, contrast, saturation, flip, and rotation augmentations were applied, and later compared with stronger saturation perturbations and independent RGB-channel gain adjustments to test robustness to underwater color variability.
 
-DINOv3 experiments used AdamW (learning rate 2 × 10⁻⁵, weight decay 10⁻⁴), batch size 16, a ReduceLROnPlateau scheduler, early stopping, and up to 25 epochs. Models were selected using validation macro F1.
+DINOv3 experiments used AdamW (learning rate 2 × 10⁻⁵, weight decay 10⁻⁴), batch size 16, a ReduceLROnPlateau scheduler, early stopping, and up to 25 epochs. Models were selected using validation macro F1. Models were trained and evaluated on Google Colab using an NVIDIA Tesla T4 GPU. 
 
 ### Model comparison
 
