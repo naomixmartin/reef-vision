@@ -37,14 +37,31 @@ class RGBChannelJitter:
         return Image.fromarray(array)
 
 
+# def get_transforms(split):
+#     """Build training augmentations or deterministic evaluation transforms."""
+#     if split == "train":
+#         return transforms.Compose([
+#             transforms.RandomHorizontalFlip(),
+#             transforms.RandomVerticalFlip(),
+#             transforms.RandomApply([transforms.ColorJitter(brightness=0.2, contrast=0.15)], p=0.5),
+#             transforms.RandomApply([transforms.ColorJitter(saturation=0.05)], p=0.3),
+#             transforms.ToTensor(),
+#             transforms.Normalize(IMAGENET_MEAN, IMAGENET_STD)
+#         ])
+#
+#     return transforms.Compose([
+#         transforms.ToTensor(),
+#         transforms.Normalize(IMAGENET_MEAN, IMAGENET_STD)
+#     ])
+
 def get_transforms(split):
-    """Build training augmentations or deterministic evaluation transforms."""
     if split == "train":
         return transforms.Compose([
             transforms.RandomHorizontalFlip(),
             transforms.RandomVerticalFlip(),
             transforms.RandomApply([transforms.ColorJitter(brightness=0.2, contrast=0.15)], p=0.5),
-            transforms.RandomApply([transforms.ColorJitter(saturation=0.05)], p=0.3),
+            transforms.RandomApply([RGBChannelJitter(0.85, 1.15)], p=0.5),
+            transforms.RandomApply([transforms.ColorJitter(saturation=0.3)], p=0.5),
             transforms.ToTensor(),
             transforms.Normalize(IMAGENET_MEAN, IMAGENET_STD)
         ])
@@ -53,7 +70,6 @@ def get_transforms(split):
         transforms.ToTensor(),
         transforms.Normalize(IMAGENET_MEAN, IMAGENET_STD)
     ])
-
 
 
 class CoralPatchDataset(Dataset):
