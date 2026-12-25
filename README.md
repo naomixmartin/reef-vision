@@ -102,21 +102,89 @@ These findings illustrate the complementary roles of spatial change detection an
 
 **Limitations:** unmatched geometry can arise from physical damage, growth, sediment displacement, differences in reconstruction coverage, or residual alignment error. No independent ground-truth temporal transformations are available. The measurements therefore describe geometric change, not confirmed biological loss or growth.
 
-## Reproduce the results
 
-Python 3.11; NumPy, SciPy, Open3D, Shapely, pandas and Matplotlib. Download the C1–C5 survey meshes from Reefs4D and place them under `data/raw/<reef>/` using the original dataset filenames.
+## Phase 2 — Coral bleaching classification
 
-```bash
-conda activate reef-vision
-python -u -m scripts.geometry.run_all --reef all
-```
+This phase develops an image-based classifier to identify healthy coral, bleached coral, and other benthic material from underwater survey imagery. Unlike whole-image classification, the task is point-centered: each prediction describes the coral or substrate at a specific annotated location, requiring the model to distinguish the target region from surrounding reef structures.
 
-To regenerate the measurements and figures using existing registered meshes:
+### Dataset and evaluation
 
-```bash
-python -u -m scripts.geometry.run_all --reef all --skip-registration-pipeline --archive-existing
-```
+The dataset consists of 58,472 annotated image patches derived from NOAA CoralNet reef surveys, with each annotation centered on a 224 × 224 RGB patch. The data include surveys from the Main and Northwestern Hawaiian Islands.
 
-Optional flags: `--segment-seabed`, `--isolate-reef`.
+| Split      | Annotations |                                   
+| ---------- | ----------: | 
+| Training   |      38,872 |
+| Validation |       9,740 | 
+| Test       |       9,860 |
 
-Final numerical results and figures are organized under [`results/geometry/`](results/geometry/): registration diagnostics, structural change, structural complexity, and pipeline quality reports. Supporting validation and ablation experiments are maintained in `experiments/geometry/` and their outputs in `outputs/`.
+The original NOAA training/test separation was preserved. Within the original training partition, images were further divided into training and validation sets using a site-level split, ensuring that photographs from the same survey site did not appear in both subsets. The test set contains 986 photographs from 35 held-out survey sites, enabling evaluation of generalization across locations without image-level or site-level overlap.
+
+The dataset is strongly imbalanced toward the *other* class. Of the 38,872 training annotations, 29,312 are *other*, compared with 5,639 healthy and 3,921 bleached. This imbalance motivated a rotating undersampling strategy during training, described below.
+
+### Methods
+
+The classification pipeline uses pretrained convolutional and vision transformer backbones, followed by task-specific fine-tuning.
+
+- **CNN baselines:** EfficientNet-B0 was fine-tuned directly on the NOAA annotations. A separate experiment pretrained EfficientNet-B0 on ReefNet data before fine-tuning on NOAA.
+- **DINOv3:** DINOv3 Small (ViT-S/16, approximately 21.6M parameters) was fully fine-tuned with a three-class linear classification head. The model processes 224 × 224 patches as a 14 × 14 grid of spatial tokens.
+- **Spatial pooling:** Standard CLS-token classification was compared with center-token pooling, which averages the final feature vectors of the four central spatial tokens. The motivation for center pooling was to explicitly anchor classification to the annotation location while preserving global context through self-attention.
+- **Class imbalance:** Rotating majority-class undersampling retains all healthy (5,639) and bleached (3,921) training annotations while randomly selecting 5,639 *other* annotations per epoch. This produces 15,199 samples per epoch, exposes the model to different majority-class examples over training, and avoids permanently discarding most of the dataset. Validation and test distributions remain unchanged to reflect the original class frequencies.
+- **Color augmentation:** Standard brightness, contrast, saturation, flip, and rotation augmentations were applied, and later compared with stronger saturation perturbations and independent RGB-channel gain adjustments to test robustness to underwater color variability.
+
+DINOv3 experiments used AdamW (learning rate 2 × 10⁻⁵, weight decay 10⁻⁴), batch size 16, a ReduceLROnPlateau scheduler, early stopping, and up to 25 epochs. Models were selected using validation macro F1.
+
+### Model comparison
+
+Initial CNN experiments established reference performance before DINOv3 fine-tuning.
+
+| Model | Test accuracy | Test macro F1 | Bleached accuracy |
+| --- | ---: | ---: | ---: |
+| EfficientNet-B0 | 95.27% | 81.30% | 65.31% |
+| EfficientNet-B0 + ReefNet pretraining | 95.80% | 82.06% | 64.94% |
+| DINOv3 Small, CLS pooling | 96.35% | 83.64% | 64.58% |
+| **DINOv3 Small, center pooling** | 96.50% | **84.94** | 68.27% |
+| CoralNet (reference) | **96.72%** | 84.76% | **70.48%** |
+
+DINOv3 improved macro F1 over the convolutional baselines, demonstrating the value of pretrained transformer representations for coral patch classification.
+
+Subsequent ablations examined the independent and combined effects of pooling strategy and color augmentation:
+
+| Pooling    | Augmentation   | Validation macro F1 | Test macro F1 | Test bleached accuracy |
+| ---------- | -------------- | ------------------: | ------------: | -------------------: |
+| CLS        | Original       |              89.83% |        83.64% |               64.58% |
+| CLS        | Stronger color |              90.01% |        83.26% |               65.31% |
+| **Center** | **Original**   |              89.85% |    **84.94%** |           **68.27%** |
+| Center     | Stronger color |          **90.05%** |        84.75% |               66.42% |
+
+<p align="center">
+  <img src="results/bleaching/figures/dinov3_ablation.png" width="900" alt="DINOv3 model comparison and CoralNet benchmark">
+</p>
+
+*Comparison of DINOv3 configurations and CoralNet. Left: training, validation, and test macro F1. Right: per-class test accuracy. CoralNet results are shown for reference; its training conditions differ from ReefVision.*
+
+The best-performing configuration, **DINOv3 with center-token pooling and original augmentations**, achieved 96.50% test accuracy, 84.94% macro F1, and 70.34% bleached-class F1. It correctly detected 185 of 271 bleached annotations, compared with 175 for the original CLS model. For reference, CoralNet's predictions on the same annotations achieved 84.76% macro F1 and 70.48% bleached recall. This is not a strictly equivalent training comparison: CoralNet uses a shared feature extractor with source-specific classification trained using annotations from its own sources, whereas ReefVision evaluates on held-out sites.
+
+### Model interpretability
+
+To investigate how pooling affects classification, Grad-CAM-style token attribution and transformer attention maps were generated for matched test patches, including correct predictions, errors shared between models, and misclassifications corrected by center pooling.
+
+- **Grad-CAM:** Class-specific gradients at the penultimate transformer layer estimate which spatial features provide positive evidence for healthy and bleached predictions.
+- **Self-attention:** Final-layer attention maps visualize how the CLS token or four central spatial tokens aggregate information from other image patches.
+
+<p align="center">
+  <img src="results/bleaching/figures/example_07_test_1060.png" width="950" alt="Comparison of healthy and bleached Grad-CAM maps and transformer attention for CLS and center-pooled DINOv3">
+</p>
+
+*Example of a bleached annotation misclassified as healthy by CLS pooling but correctly identified by center pooling. Class-specific Grad-CAM maps highlight differences in spatial evidence for healthy and bleached predictions, while attention maps illustrate how each pooling strategy aggregates spatial information. Yellow markers indicate the annotation center and a 64 × 64 reference region.*
+
+Qualitative analysis revealed that models sometimes emphasized darker or surrounding coral regions when predicting healthy for bleached annotations. Center pooling corrected several such errors and produced different spatial attribution patterns. The CLS token also frequently exhibited concentrated attention near the annotation center. One hypothesis is that, because center pooling directly extracts features from the annotation region, its attention mechanism can focus on gathering additional contextual information from surrounding patches. In contrast, CLS pooling may need to allocate more attention to locating the annotated region itself. This could help explain the observed performance differences, although attention visualizations alone cannot establish this mechanism.
+
+These visualizations provide insight into the models' internal computations but do not establish that individual highlighted regions causally determine their predictions.
+
+### Findings and limitations
+
+Center-token pooling produced the strongest observed bleaching classification performance, despite nearly identical validation macro F1 to the original CLS model. Stronger color augmentation did not consistently improve test generalization, suggesting that increased color invariance alone is insufficient to address difficult bleaching examples.
+
+The principal limitations are the small number of held-out bleached annotations, strong class imbalance, potential domain shifts between survey sites, and ambiguity in visually distinguishing healthy, pale, and partially bleached tissue. Repeated exploratory comparisons on the same test set also limit the strength of conclusions about small performance differences.
+
+These findings establish a transformer-based baseline for future work on underwater image enhancement, generalization across survey conditions, and bleaching detection in challenging visual environments.
