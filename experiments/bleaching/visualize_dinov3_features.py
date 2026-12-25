@@ -1,21 +1,21 @@
-"""Visualize DINOv3 interpretability outputs: token Grad-CAM, attention maps, and patch PCA."""
+
+"""Visualize DINOv3 healthy/bleached Grad-CAM and attention maps."""
 
 from collections import OrderedDict
 from io import BytesIO
 from pathlib import Path
 import argparse
 import math
+import tarfile
 
 import matplotlib.cm as cm
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
-import tarfile
 import torch
 from PIL import Image
-from sklearn.decomposition import PCA
 
-from reefvision.bleaching.data_loader import CLASSES, CLASS_TO_IDX, CoralPatchDataset, get_transforms
+from reefvision.bleaching.data_loader import CLASSES, CLASS_TO_IDX, get_transforms
 from reefvision.bleaching.dinov3_model import Dinov3Classifier
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -32,6 +32,7 @@ class PatchReader:
 
     def _get_archive(self, shard):
         shard = str(shard)
+
         if shard in self._archives:
             self._archives.move_to_end(shard)
             return self._archives[shard]
@@ -48,6 +49,7 @@ class PatchReader:
     def read(self, shard, member):
         archive = self._get_archive(shard)
         file = archive.extractfile(str(member))
+
         if file is None:
             raise FileNotFoundError(f"Missing patch {member} in {shard}")
 
@@ -84,23 +86,28 @@ def load_checkpoint_model(checkpoint_path, device):
     model.backbone.set_attn_implementation("eager")
     model = model.to(device)
     model.eval()
+
     return model, pooling, checkpoint
 
 
 def read_patch_index(data_root, split):
     index_path = Path(data_root) / "patch_index.csv"
+
     if not index_path.is_file():
         raise FileNotFoundError(f"Missing patch index: {index_path}")
 
     index = pd.read_csv(index_path)
     required = {"split", "shard", "member", "class", "source_split", "annotation_id", "image", "site"}
     missing = required - set(index.columns)
+
     if missing:
         raise ValueError(f"Missing patch index columns: {sorted(missing)}")
 
     subset = index[index["split"] == split].reset_index(drop=True).copy()
+
     if subset.empty:
         raise ValueError(f"No rows found for split={split}")
+
     return subset
 
 
@@ -109,6 +116,7 @@ def select_examples(index, args):
         examples = pd.read_csv(args.examples_csv)
         required = {"source_split", "annotation_id"}
         missing = required - set(examples.columns)
+
         if missing:
             raise ValueError(f"Examples CSV missing columns: {sorted(missing)}")
 
@@ -140,15 +148,16 @@ def select_examples(index, args):
     if subset.empty:
         raise ValueError("No examples remain after filtering.")
 
-    sampled = subset.sample(n=min(args.max_examples, len(subset)), random_state=args.seed).reset_index(drop=True)
-    return sampled
+    return subset.sample(n=min(args.max_examples, len(subset)), random_state=args.seed).reset_index(drop=True)
 
 
 def normalize_map(array):
     array = np.asarray(array, dtype=np.float32)
     minimum, maximum = array.min(), array.max()
+
     if maximum - minimum < 1e-8:
         return np.zeros_like(array, dtype=np.float32)
+
     return (array - minimum) / (maximum - minimum)
 
 
@@ -174,12 +183,11 @@ def draw_center_marker(ax, width, height, box_size=64):
 
 def get_spatial_token_info(model, hidden):
     start = 1 + model.backbone.config.num_register_tokens
-    patch_tokens = hidden[:, start:]
-    n_patches = patch_tokens.shape[1]
+    n_patches = hidden.shape[1] - start
     grid_size = math.isqrt(n_patches)
 
-    if grid_size * grid_size != n_patches:
-        raise ValueError("Patch tokens do not form a square grid.")
+    if grid_size * grid_size != n_patches or grid_size % 2 != 0:
+        raise ValueError("Expected an even square grid of spatial tokens.")
 
     mid = grid_size // 2
     center_patch_indices = [
@@ -188,6 +196,7 @@ def get_spatial_token_info(model, hidden):
         mid * grid_size + (mid - 1),
         mid * grid_size + mid
     ]
+
     center_full_indices = [start + idx for idx in center_patch_indices]
     return start, grid_size, center_full_indices
 
@@ -201,6 +210,7 @@ def pool_features(model, hidden):
     batch_size, _, channels = patches.shape
     patches = patches.reshape(batch_size, grid_size, grid_size, channels)
     mid = grid_size // 2
+
     return patches[:, mid - 1:mid + 1, mid - 1:mid + 1].mean(dim=(1, 2))
 
 
@@ -220,6 +230,7 @@ def forward_dinov3(model, input_tensor):
 
 
 def token_gradcam(model, intermediate, logits, target_class_idx):
+    """Compute a class-specific token Grad-CAM from the penultimate layer."""
     start, grid_size, _ = get_spatial_token_info(model, intermediate)
 
     gradients = torch.autograd.grad(
@@ -239,34 +250,32 @@ def token_gradcam(model, intermediate, logits, target_class_idx):
 
 
 def attention_map(model, attentions, pooling):
-    attn = attentions[-1][0]  # [heads, tokens, tokens]
-    start, grid_size, center_full_indices = get_spatial_token_info(model, torch.zeros(1, 1 + model.backbone.config.num_register_tokens + 196, model.backbone.config.hidden_size, device=attn.device))
+    """Visualize final-layer attention from CLS or central patch tokens."""
+    if not attentions or attentions[-1] is None:
+        raise RuntimeError("Attention weights unavailable. DINOv3 must use eager attention.")
 
-    if pooling == "cls":
-        source_indices = [0]
-    else:
-        source_indices = center_full_indices
+    attn = attentions[-1][0]
+    start = 1 + model.backbone.config.num_register_tokens
+    n_patches = attn.shape[-1] - start
+    grid_size = math.isqrt(n_patches)
 
-    weights = attn[:, source_indices, start:]  # [heads, n_sources, n_patches]
-    weights = weights.mean(dim=0).mean(dim=0)  # [n_patches]
+    if grid_size * grid_size != n_patches or grid_size % 2 != 0:
+        raise ValueError("Expected an even square grid of attention patches.")
+
+    mid = grid_size // 2
+    center_indices = [
+        start + (mid - 1) * grid_size + (mid - 1),
+        start + (mid - 1) * grid_size + mid,
+        start + mid * grid_size + (mid - 1),
+        start + mid * grid_size + mid
+    ]
+
+    source_indices = [0] if pooling == "cls" else center_indices
+
+    weights = attn[:, source_indices, start:].mean(dim=(0, 1))
     weights = weights.detach().cpu().numpy().reshape(grid_size, grid_size)
+
     return normalize_map(weights)
-
-
-def pca_feature_map(model, hidden):
-    start, grid_size, _ = get_spatial_token_info(model, hidden)
-    tokens = hidden.detach()[0, start:].cpu().numpy()
-
-    pca = PCA(n_components=3)
-    transformed = pca.fit_transform(tokens)
-
-    rgb = np.zeros_like(transformed, dtype=np.float32)
-    for channel in range(3):
-        component = transformed[:, channel]
-        rgb[:, channel] = normalize_map(component)
-
-    return rgb.reshape(grid_size, grid_size, 3)
-
 
 
 def make_figure(example, original_image, model_results, output_path):
@@ -284,26 +293,25 @@ def make_figure(example, original_image, model_results, output_path):
     for row, result in enumerate(model_results):
         model_name = result["model_name"].replace("_", " ").title()
         pooling = result["pooling"]
-        pred_idx = result["pred_idx"]
-        pred_name = CLASSES[pred_idx]
-        pred_conf = result["pred_conf"]
+        healthy_conf = result["healthy_conf"]
         bleached_conf = result["bleached_conf"]
 
-        grad_pred = make_overlay(original_image, result["gradcam_pred_resized"])
+        grad_healthy = make_overlay(original_image, result["gradcam_healthy_resized"])
         grad_bleached = make_overlay(original_image, result["gradcam_bleached_resized"])
         attn_overlay = make_overlay(original_image, result["attention_resized"])
 
         images = [
             np.asarray(original_image).astype(np.float32) / 255.0,
-            grad_pred,
+            grad_healthy,
             grad_bleached,
             attn_overlay
         ]
 
         source = "CLS token" if pooling == "cls" else "center tokens"
+
         titles = [
             f"Original patch\nGround truth: {true_label}",
-            f"Grad-CAM: predicted class\n{pred_name} ({pred_conf:.1%})",
+            f"Grad-CAM: healthy class\nHealthy probability: {healthy_conf:.1%}",
             f"Grad-CAM: bleached class\nBleached probability: {bleached_conf:.1%}",
             f"Attention from {source}"
         ]
@@ -315,21 +323,29 @@ def make_figure(example, original_image, model_results, output_path):
             h, w = image.shape[:2]
             draw_center_marker(ax, w, h)
 
-        axes[row, 0].set_ylabel(f"{model_name}\n({pooling} pooling)", fontsize=12, fontweight="bold", rotation=90, labelpad=15)
+        axes[row, 0].set_ylabel(
+            f"{model_name}\n({pooling} pooling)",
+            fontsize=12,
+            fontweight="bold",
+            rotation=90,
+            labelpad=15
+        )
 
     fig.tight_layout(rect=(0.02, 0, 1, 0.92))
     fig.savefig(output_path, dpi=150, bbox_inches="tight")
     plt.close(fig)
 
 
-
 def parse_model_args(model_args):
     models = []
+
     for item in model_args:
         if "=" not in item:
             raise ValueError(f"Invalid --model argument: {item}. Use name=/path/to/checkpoint.pt")
+
         name, path = item.split("=", 1)
         models.append((name, Path(path)))
+
     return models
 
 
@@ -362,9 +378,11 @@ def main():
     model_specs = parse_model_args(args.model)
 
     loaded_models = []
+
     for model_name, checkpoint_path in model_specs:
         if not checkpoint_path.is_file():
             raise FileNotFoundError(f"Checkpoint not found: {checkpoint_path}")
+
         model, pooling, checkpoint = load_checkpoint_model(checkpoint_path, device)
         loaded_models.append({
             "name": model_name,
@@ -373,6 +391,7 @@ def main():
             "pooling": pooling,
             "checkpoint": checkpoint
         })
+
         print(f"Loaded {model_name}: pooling={pooling} | checkpoint={checkpoint_path}", flush=True)
 
     summary_rows = []
@@ -381,7 +400,6 @@ def main():
         for i, (_, example) in enumerate(examples.iterrows(), start=1):
             original = reader.read(example["shard"], example["member"])
             input_tensor = transform(original).unsqueeze(0).to(device)
-
             model_results = []
 
             for loaded in loaded_models:
@@ -390,16 +408,18 @@ def main():
                 pooling = loaded["pooling"]
 
                 outputs, intermediate, logits, probabilities = forward_dinov3(model, input_tensor)
+
                 pred_idx = int(probabilities.argmax(dim=1).item())
                 pred_conf = float(probabilities[0, pred_idx].item())
+                healthy_conf = float(probabilities[0, CLASS_TO_IDX["healthy"]].item())
                 bleached_conf = float(probabilities[0, CLASS_TO_IDX["bleached"]].item())
 
-                grad_pred = token_gradcam(model, intermediate, logits, pred_idx)
+                grad_healthy = token_gradcam(model, intermediate, logits, CLASS_TO_IDX["healthy"])
                 grad_bleached = token_gradcam(model, intermediate, logits, CLASS_TO_IDX["bleached"])
                 attn = attention_map(model, outputs.attentions, pooling)
 
                 width, height = original.size
-                grad_pred_resized = resize_map(grad_pred, (width, height))
+                grad_healthy_resized = resize_map(grad_healthy, (width, height))
                 grad_bleached_resized = resize_map(grad_bleached, (width, height))
                 attn_resized = resize_map(attn, (width, height))
 
@@ -408,8 +428,9 @@ def main():
                     "pooling": pooling,
                     "pred_idx": pred_idx,
                     "pred_conf": pred_conf,
+                    "healthy_conf": healthy_conf,
                     "bleached_conf": bleached_conf,
-                    "gradcam_pred_resized": grad_pred_resized,
+                    "gradcam_healthy_resized": grad_healthy_resized,
                     "gradcam_bleached_resized": grad_bleached_resized,
                     "attention_resized": attn_resized
                 })
@@ -424,6 +445,7 @@ def main():
                     "pooling": pooling,
                     "predicted_class": CLASSES[pred_idx],
                     "predicted_confidence": pred_conf,
+                    "healthy_probability": healthy_conf,
                     "bleached_probability": bleached_conf
                 })
 
@@ -431,11 +453,14 @@ def main():
             make_figure(example, original, model_results, output_path)
             print(f"Saved {output_path}", flush=True)
 
+            del outputs, intermediate, logits, probabilities, input_tensor
+
     finally:
         reader.close()
 
     pd.DataFrame(summary_rows).to_csv(args.output_dir / "prediction_summary.csv", index=False)
     examples.to_csv(args.output_dir / "selected_examples.csv", index=False)
+
     print(f"\nDone. Results saved to: {args.output_dir}", flush=True)
 
 
