@@ -81,6 +81,7 @@ def load_checkpoint_model(checkpoint_path, device):
 
     model = Dinov3Classifier(num_classes=len(CLASSES), pretrained=False, pooling=pooling)
     model.load_state_dict(checkpoint["model_state_dict"])
+    model.backbone.set_attn_implementation("eager")
     model = model.to(device)
     model.eval()
     return model, pooling, checkpoint
@@ -204,26 +205,36 @@ def pool_features(model, hidden):
 
 
 def forward_dinov3(model, input_tensor):
-    outputs = model.backbone(pixel_values=input_tensor, output_attentions=True)
+    outputs = model.backbone(
+        pixel_values=input_tensor,
+        output_attentions=True,
+        output_hidden_states=True
+    )
+
     hidden = outputs.last_hidden_state
-    hidden.retain_grad()
+    intermediate = outputs.hidden_states[-2]
     logits = model.classifier(pool_features(model, hidden))
     probabilities = torch.softmax(logits, dim=1)
-    return outputs, hidden, logits, probabilities
+
+    return outputs, intermediate, logits, probabilities
 
 
-def token_gradcam(model, hidden, logits, target_class_idx):
-    model.zero_grad(set_to_none=True)
+def token_gradcam(model, intermediate, logits, target_class_idx):
+    start, grid_size, _ = get_spatial_token_info(model, intermediate)
 
-    score = logits[0, target_class_idx]
-    score.backward(retain_graph=True)
+    gradients = torch.autograd.grad(
+        logits[0, target_class_idx],
+        intermediate,
+        retain_graph=True
+    )[0]
 
-    start, grid_size, _ = get_spatial_token_info(model, hidden)
-    patch_tokens = hidden.detach()[0, start:]
-    patch_grads = hidden.grad.detach()[0, start:]
+    patches = intermediate.detach()[0, start:]
+    grads = gradients.detach()[0, start:]
 
-    cam = (patch_tokens * patch_grads).sum(dim=-1).clamp(min=0)
+    weights = grads.mean(dim=0)
+    cam = torch.relu((patches * weights).sum(dim=-1))
     cam = cam.cpu().numpy().reshape(grid_size, grid_size)
+
     return normalize_map(cam)
 
 
@@ -373,15 +384,15 @@ def main():
                 model_name = loaded["name"]
                 pooling = loaded["pooling"]
 
-                outputs, hidden, logits, probabilities = forward_dinov3(model, input_tensor)
+                outputs, intermediate, logits, probabilities = forward_dinov3(model, input_tensor)
                 pred_idx = int(probabilities.argmax(dim=1).item())
                 pred_conf = float(probabilities[0, pred_idx].item())
                 bleached_conf = float(probabilities[0, CLASS_TO_IDX["bleached"]].item())
 
-                grad_pred = token_gradcam(model, hidden, logits, pred_idx)
-                grad_bleached = token_gradcam(model, hidden, logits, CLASS_TO_IDX["bleached"])
+                grad_pred = token_gradcam(model, intermediate, logits, pred_idx)
+                grad_bleached = token_gradcam(model, intermediate, logits, CLASS_TO_IDX["bleached"])
                 attn = attention_map(model, outputs.attentions, pooling)
-                pca_map = pca_feature_map(model, hidden)
+                pca_map = pca_feature_map(model, outputs.last_hidden_state)
 
                 width, height = original.size
                 grad_pred_resized = resize_map(grad_pred, (width, height))
