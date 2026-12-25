@@ -268,12 +268,21 @@ def pca_feature_map(model, hidden):
     return rgb.reshape(grid_size, grid_size, 3)
 
 
+
 def make_figure(example, original_image, model_results, output_path):
     n_models = len(model_results)
     fig, axes = plt.subplots(n_models, 5, figsize=(20, 4 * n_models), squeeze=False)
 
+    true_label = str(example["class"])
+    predictions = " | ".join(
+        f"{r['model_name'].title()}: {CLASSES[r['pred_idx']].title()} ({r['pred_conf']:.1%})"
+        for r in model_results
+    )
+
+    fig.suptitle(f"Ground truth: {true_label.title()} | {predictions}", fontsize=15, fontweight="bold", y=0.995)
+
     for row, result in enumerate(model_results):
-        model_name = result["model_name"]
+        model_name = result["model_name"].replace("_", " ").title()
         pooling = result["pooling"]
         pred_idx = result["pred_idx"]
         pred_name = CLASSES[pred_idx]
@@ -293,29 +302,31 @@ def make_figure(example, original_image, model_results, output_path):
             pca_map
         ]
 
+        source = "CLS token" if pooling == "cls" else "center tokens"
         titles = [
-            f"Original\n{example['class']} | {example['site']}",
-            f"{model_name} ({pooling})\nGrad-CAM: predicted={pred_name} ({pred_conf:.1%})",
-            f"{model_name} ({pooling})\nGrad-CAM: bleached ({bleached_conf:.1%})",
-            f"{model_name} ({pooling})\nAttention map",
-            f"{model_name} ({pooling})\nPatch PCA"
+            f"Original patch\nGround truth: {true_label}",
+            f"Grad-CAM: predicted class\n{pred_name} ({pred_conf:.1%})",
+            f"Grad-CAM: bleached class\nBleached probability: {bleached_conf:.1%}",
+            f"Attention from {source}",
+            "Patch-token PCA"
         ]
 
-        for col in range(5):
-            ax = axes[row, col]
-            ax.imshow(images[col])
-            ax.set_title(titles[col], fontsize=9)
+        for col, (ax, image, title) in enumerate(zip(axes[row], images, titles)):
+            ax.imshow(image)
+            ax.set_title(title, fontsize=10)
             ax.axis("off")
-            h, w = images[col].shape[:2]
+            h, w = image.shape[:2]
             draw_center_marker(ax, w, h)
 
-    fig.suptitle(
-        f"source_split={example['source_split']} | annotation_id={example['annotation_id']} | image={example['image']}",
-        fontsize=14
-    )
-    fig.tight_layout(rect=(0, 0, 1, 0.97))
+        axes[row, 0].set_ylabel(
+            f"{model_name}\n({pooling} pooling)",
+            fontsize=12, fontweight="bold", rotation=90, labelpad=15
+        )
+
+    fig.tight_layout(rect=(0.02, 0, 1, 0.92))
     fig.savefig(output_path, dpi=150, bbox_inches="tight")
     plt.close(fig)
+
 
 
 def parse_model_args(model_args):
