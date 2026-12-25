@@ -275,13 +275,11 @@ def make_figure(example, original_image, model_results, output_path):
 
     true_label = str(example["class"])
     predictions = " | ".join(
-        f"{r['model_name'].upper()}: {CLASSES[r['pred_idx']].upper()} ({r['pred_conf']:.1%})"
+        f"{r['model_name'].title()}: {CLASSES[r['pred_idx']].title()} ({r['pred_conf']:.1%})"
         for r in model_results
     )
 
-    group = example.get("example_group", "")
-    group_text = f" | Group: {group}" if group else ""
-    fig.suptitle(f"Ground truth: {true_label.upper()}{group_text} | {predictions}", fontsize=15, fontweight="bold", y=0.995)
+    fig.suptitle(f"Ground truth: {true_label.title()} | {predictions}", fontsize=15, fontweight="bold", y=0.995)
 
     for row, result in enumerate(model_results):
         model_name = result["model_name"].replace("_", " ").title()
