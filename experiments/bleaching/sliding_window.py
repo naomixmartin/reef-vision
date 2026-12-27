@@ -258,6 +258,7 @@ def main():
     if index_path.exists():
         index = pd.read_csv(index_path)
         annotations = index[(index["split"] == "test") & (index["image"] == image_path.name)].copy()
+        print(f"Plotting {len(annotations)} NOAA annotations, including {(annotations['class'] == 'bleached').sum()} bleached points")
         if not annotations.empty:
             print("\nNOAA ground-truth labels:")
             print(annotations[["annotation_id", "class"]].to_string(index=False))
