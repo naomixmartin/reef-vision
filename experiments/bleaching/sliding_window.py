@@ -160,6 +160,13 @@ def save_results(image, xs, ys, grid, dense, output, image_name, annotations=Non
 
     fig, axes = plt.subplots(1, 3, figsize=(17, 6))
     axes[0].imshow(image)
+    if annotations is not None and not annotations.empty:
+        bleached_ann = annotations[annotations["class"] == "bleached"]
+
+        axes[0].scatter(bleached_ann["x"], bleached_ann["y"], marker="x", s=130, c="red", linewidths=2.5, label="Ground-truth bleached")
+
+        if not bleached_ann.empty:
+            axes[0].legend(loc="lower right")
     axes[0].set_title("Original NOAA photograph")
 
     axes[1].imshow(class_overlay)
