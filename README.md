@@ -2,11 +2,14 @@
 
 Computer vision and 3D geometric analysis for monitoring coral reef health over time.
 
-ReefVision is a multi-phase coral reef monitoring project that combines **temporal 3D reconstruction analysis**, **deep learning-based coral bleaching classification**, and **full-image spatial bleaching mapping**. The project investigates both **structural reef change** and **biological reef health**, with an emphasis on building practical computer vision tools for underwater imagery.
+ReefVision is a multi-phase coral reef monitoring project that combines temporal 3D reconstruction analysis, deep learning-based coral bleaching classification, and full-image spatial bleaching mapping. The project investigates both structural reef change and biological reef health, with an emphasis on building practical computer vision tools for underwater imagery.
 
 <p align="center">
-  <img src="results/bleaching/MAI-B2504_2019_08_bleaching_heatmap.png" width="49%" alt="Spatial bleaching map for MAI-B2504">
-  <img src="results/bleaching/MAI-B2466_2019_06_bleaching_heatmap.png" width="49%" alt="Spatial bleaching map for MAI-B2466">
+  <img src="results/bleaching/MAI-B2504_2019_08_bleaching_heatmap.png" width="85%" alt="Spatial bleaching map for MAI-B2504">
+</p>
+
+<p align="center">
+  <img src="results/bleaching/MAI-B2466_2019_06_bleaching_heatmap.png" width="85%" alt="Spatial bleaching map for MAI-B2466">
 </p>
 
 <p align="center">
@@ -14,27 +17,27 @@ ReefVision is a multi-phase coral reef monitoring project that combines **tempor
   <img src="results/geometry/quantification/C5/figures/2019_2020_change_oblique.png" width="49%" alt="C5 structural change">
 </p>
 
-*Top: DINOv3 spatial coral bleaching predictions. Bottom: 3D structural change detection for reefs C3 and C5 following a major storm.*
+Top: DINOv3 spatial coral bleaching predictions. Bottom: 3D structural change detection for reefs C3 and C5 following a major storm.
 
 
 ## Project summary
 
 ReefVision currently consists of three implemented components:
 
-| Phase | Objective | Status |
-| --- | --- | --- |
-| 1 | 3D registration, structural change detection, and structural complexity analysis | Implemented |
-| 2 | Image-based coral bleaching classification using CNNs and vision transformers | Implemented |
-| 3 | Full-resolution spatial bleaching mapping via sliding-window inference | Implemented |
+| Phase | Objective | 
+| --- | --- |
+| 1 | 3D registration, structural change detection, and structural complexity analysis |
+| 2 | Image-based coral bleaching classification using CNNs and vision transformers  |
+| 3 | Full-resolution spatial bleaching mapping via sliding-window inference  |
 
 ### Highlights
 
-- Registered **15 reef reconstructions** across **5 reefs** and **3 survey years** using a custom geometric pipeline based on **FPFH, RANSAC, and ICP**
-- Quantified storm-driven structural loss and post-storm recovery using **surface change** and **structural complexity** metrics
-- Fine-tuned **EfficientNet-B0** and **DINOv3 Small** on **58,472 NOAA CoralNet image patches**
-- Achieved **96.50% test accuracy** and **84.94% macro F1** with the best bleaching classifier (**DINOv3 Small with center pooling**)
-- Extended the patch classifier to produce **segmentation-like spatial bleaching heatmaps** on full-resolution reef photographs using overlapping sliding-window inference
-- Evaluated model behavior through **augmentation ablations**, **pooling comparisons**, and **Grad-CAM / attention-based interpretability**
+- Registered 15 reef reconstructions across 5 reefs and 3 survey years using a custom geometric pipeline based on FPFH, RANSAC, and ICP
+- Quantified storm-driven structural loss and post-storm recovery using surface change and structural complexity metrics
+- Fine-tuned EfficientNet-B0 and DINOv3 Small on 58,472 NOAA CoralNet image patches
+- Achieved 96.50% test accuracy and 84.94% macro F1 with the best bleaching classifier (DINOv3 Small with center pooling)
+- Extended the patch classifier to produce segmentation-like spatial bleaching heatmaps on full-resolution reef photographs using overlapping sliding-window inference
+- Evaluated model behavior through augmentation ablations, pooling comparisons, and Grad-CAM / attention-based visualizations
 
 ### Repository structure
 
