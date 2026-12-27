@@ -161,12 +161,13 @@ def save_results(image, xs, ys, grid, dense, output, image_name, annotations=Non
     fig, axes = plt.subplots(1, 3, figsize=(17, 6))
     axes[0].imshow(image)
     if annotations is not None and not annotations.empty:
-        bleached_ann = annotations[annotations["class"] == "bleached"]
+        colors = {"healthy": "lime", "bleached": "red", "other": "cyan"}
 
-        axes[0].scatter(bleached_ann["x"], bleached_ann["y"], marker="x", s=130, c="red", linewidths=2.5, label="Ground-truth bleached")
+        for label, color in colors.items():
+            points = annotations[annotations["class"] == label]
+            axes[0].scatter(points["x"], points["y"], marker="x", s=160, c=color, linewidths=3, label=label.capitalize())
 
-        if not bleached_ann.empty:
-            axes[0].legend(loc="lower right")
+        axes[0].legend(loc="upper right")
     axes[0].set_title("Original NOAA photograph")
 
     axes[1].imshow(class_overlay)
@@ -183,24 +184,6 @@ def save_results(image, xs, ys, grid, dense, output, image_name, annotations=Non
     fig.tight_layout()
     fig.savefig(output / f"{stem}_bleaching_heatmap.png", dpi=180, bbox_inches="tight")
     plt.close(fig)
-
-    if annotations is not None and not annotations.empty:
-        colors = {"healthy": "lime", "bleached": "red", "other": "cyan"}
-
-        fig, ax = plt.subplots(figsize=(10, 8))
-        ax.imshow(image)
-
-        for label, color in colors.items():
-            points = annotations[annotations["class"] == label]
-            ax.scatter(points["x"], points["y"], marker="x", s=160, c=color, linewidths=3, label=f"{label.capitalize()} ({len(points)})")
-
-        ax.set_title("NOAA Ground-Truth Point Annotations")
-        ax.legend(loc="upper right")
-        ax.axis("off")
-
-        fig.tight_layout()
-        fig.savefig(output / f"{stem}_annotations.png", dpi=180, bbox_inches="tight")
-        plt.close(fig)
 
     rows = []
     for iy, y in enumerate(ys):
