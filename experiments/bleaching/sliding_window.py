@@ -253,7 +253,7 @@ def main():
     print(f"Image: {image_path}")
     image = Image.open(image_path).convert("RGB")
 
-    index_path = ROOT / "data/processed/coralnet/packaged/patch_index.csv"
+    index_path = Path("/content/coralnet/packaged/patch_index.csv")
     annotations = None
     if index_path.exists():
         index = pd.read_csv(index_path)
