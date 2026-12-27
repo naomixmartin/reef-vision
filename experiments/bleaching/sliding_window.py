@@ -198,31 +198,6 @@ def save_results(image, xs, ys, grid, dense, output, image_name, annotations=Non
 
     pd.DataFrame(rows).to_csv(output / f"{stem}_grid_predictions.csv", index=False)
 
-    # Separate ground-truth bleached annotation plot
-    if annotations is not None and len(annotations) > 0:
-        x_col, y_col = get_coord_columns(annotations)
-        if x_col is not None and y_col is not None:
-            bleached_ann = annotations[annotations["class"] == "bleached"].copy()
-
-            fig, ax = plt.subplots(figsize=(8, 8))
-            ax.imshow(image)
-            if len(bleached_ann) > 0:
-                ax.scatter(
-                    bleached_ann[x_col],
-                    bleached_ann[y_col],
-                    marker="x",
-                    s=120,
-                    c="red",
-                    linewidths=2.5,
-                    label="Ground-truth bleached"
-                )
-                ax.legend(loc="upper right")
-            ax.set_title(f"Ground-truth bleached annotations ({len(bleached_ann)})")
-            ax.axis("off")
-            fig.tight_layout()
-            fig.savefig(output / f"{stem}_ground_truth_bleached.png", dpi=180, bbox_inches="tight")
-            plt.close(fig)
-
     predicted = grid.argmax(axis=-1)
     counts = np.bincount(predicted.ravel(), minlength=len(CLASSES))
 
