@@ -18,6 +18,18 @@ ROOT = Path(__file__).resolve().parents[2]
 OUTPUT = ROOT / "results/bleaching/sliding_window"
 IMAGE_EXTENSIONS = {".jpg", ".jpeg", ".png"}
 
+def get_coord_columns(df):
+    candidates = [
+        ("x", "y"),
+        ("point_x", "point_y"),
+        ("pixel_x", "pixel_y"),
+        ("col", "row"),
+        ("column", "row"),
+    ]
+    for x_col, y_col in candidates:
+        if x_col in df.columns and y_col in df.columns:
+            return x_col, y_col
+    return None, None
 
 def find_checkpoint():
     candidates = list((ROOT / "outputs/bleaching").rglob("best_model.pt"))
@@ -130,23 +142,23 @@ def sliding_window(model, image, device, stride=64, batch_size=8):
     return xs, ys, probability_grid, dense
 
 
-def save_results(image, xs, ys, grid, dense, output):
+def save_results(image, xs, ys, grid, dense, output, image_name, annotations=None):
     output.mkdir(parents=True, exist_ok=True)
 
+    stem = Path(image_name).stem
     array = np.asarray(image)
     class_map = dense.argmax(axis=-1)
     bleached = dense[:, :, CLASSES.index("bleached")]
 
     colors = np.array([
-        [0.1, 0.75, 0.35],  # Healthy: green
-        [1.0, 0.25, 0.20],  # Bleached: red
-        [0.2, 0.45, 0.95]   # Other: blue
+        [0.1, 0.75, 0.35],  # healthy
+        [1.0, 0.25, 0.20],  # bleached
+        [0.2, 0.45, 0.95],  # other
     ])
 
     class_overlay = (0.55 * array / 255 + 0.45 * colors[class_map]).clip(0, 1)
 
     fig, axes = plt.subplots(1, 3, figsize=(17, 6))
-
     axes[0].imshow(image)
     axes[0].set_title("Original NOAA photograph")
 
@@ -162,7 +174,7 @@ def save_results(image, xs, ys, grid, dense, output):
         ax.axis("off")
 
     fig.tight_layout()
-    fig.savefig(output / "bleaching_heatmap.png", dpi=180, bbox_inches="tight")
+    fig.savefig(output / f"{stem}_bleaching_heatmap.png", dpi=180, bbox_inches="tight")
     plt.close(fig)
 
     rows = []
@@ -170,13 +182,39 @@ def save_results(image, xs, ys, grid, dense, output):
         for ix, x in enumerate(xs):
             probs = grid[iy, ix]
             rows.append({
+                "image": image_name,
                 "x": int(x),
                 "y": int(y),
                 "predicted_class": CLASSES[int(probs.argmax())],
                 **{f"prob_{name}": float(probs[i]) for i, name in enumerate(CLASSES)}
             })
 
-    pd.DataFrame(rows).to_csv(output / "grid_predictions.csv", index=False)
+    pd.DataFrame(rows).to_csv(output / f"{stem}_grid_predictions.csv", index=False)
+
+    # Separate ground-truth bleached annotation plot
+    if annotations is not None and len(annotations) > 0:
+        x_col, y_col = get_coord_columns(annotations)
+        if x_col is not None and y_col is not None:
+            bleached_ann = annotations[annotations["class"] == "bleached"].copy()
+
+            fig, ax = plt.subplots(figsize=(8, 8))
+            ax.imshow(image)
+            if len(bleached_ann) > 0:
+                ax.scatter(
+                    bleached_ann[x_col],
+                    bleached_ann[y_col],
+                    marker="x",
+                    s=120,
+                    c="red",
+                    linewidths=2.5,
+                    label="Ground-truth bleached"
+                )
+                ax.legend(loc="upper right")
+            ax.set_title(f"Ground-truth bleached annotations ({len(bleached_ann)})")
+            ax.axis("off")
+            fig.tight_layout()
+            fig.savefig(output / f"{stem}_ground_truth_bleached.png", dpi=180, bbox_inches="tight")
+            plt.close(fig)
 
     predicted = grid.argmax(axis=-1)
     counts = np.bincount(predicted.ravel(), minlength=len(CLASSES))
@@ -185,8 +223,8 @@ def save_results(image, xs, ys, grid, dense, output):
     for name, count in zip(CLASSES, counts):
         print(f"{name}: {count / counts.sum():.1%} of grid predictions")
 
-    print(f"Saved figure: {output / 'bleaching_heatmap.png'}")
-    print(f"Saved predictions: {output / 'grid_predictions.csv'}")
+    print(f"Saved figure: {output / f'{stem}_bleaching_heatmap.png'}")
+    print(f"Saved predictions: {output / f'{stem}_grid_predictions.csv'}")
 
 
 def main():
@@ -208,6 +246,17 @@ def main():
     print(f"Image: {image_path}")
     image = Image.open(image_path).convert("RGB")
 
+    index_path = ROOT / "data/processed/coralnet/packaged/patch_index.csv"
+    annotations = None
+    if index_path.exists():
+        index = pd.read_csv(index_path)
+        annotations = index[(index["split"] == "test") & (index["image"] == image_path.name)].copy()
+        if not annotations.empty:
+            print("\nNOAA ground-truth labels:")
+            print(annotations[["annotation_id", "class"]].to_string(index=False))
+            print("\nClass counts:")
+            print(annotations["class"].value_counts().to_string())
+
     if args.max_side and max(image.size) > args.max_side:
         scale = args.max_side / max(image.size)
         size = tuple(max(224, round(dim * scale)) for dim in image.size)
@@ -220,7 +269,7 @@ def main():
 
     model = load_model(checkpoint_path, device)
     xs, ys, grid, dense = sliding_window(model, image, device, args.stride, args.batch_size)
-    save_results(image, xs, ys, grid, dense, args.output)
+    save_results(image, xs, ys, grid, dense, args.output, image_path.name, annotations)
 
 
 if __name__ == "__main__":
