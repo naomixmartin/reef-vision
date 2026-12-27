@@ -184,6 +184,24 @@ def save_results(image, xs, ys, grid, dense, output, image_name, annotations=Non
     fig.savefig(output / f"{stem}_bleaching_heatmap.png", dpi=180, bbox_inches="tight")
     plt.close(fig)
 
+    if annotations is not None and not annotations.empty:
+        colors = {"healthy": "lime", "bleached": "red", "other": "cyan"}
+
+        fig, ax = plt.subplots(figsize=(10, 8))
+        ax.imshow(image)
+
+        for label, color in colors.items():
+            points = annotations[annotations["class"] == label]
+            ax.scatter(points["x"], points["y"], marker="x", s=160, c=color, linewidths=3, label=f"{label.capitalize()} ({len(points)})")
+
+        ax.set_title("NOAA Ground-Truth Point Annotations")
+        ax.legend(loc="upper right")
+        ax.axis("off")
+
+        fig.tight_layout()
+        fig.savefig(output / f"{stem}_annotations.png", dpi=180, bbox_inches="tight")
+        plt.close(fig)
+
     rows = []
     for iy, y in enumerate(ys):
         for ix, x in enumerate(xs):
