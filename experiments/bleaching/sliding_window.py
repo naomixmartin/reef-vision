@@ -196,6 +196,7 @@ def main():
     parser.add_argument("--stride", type=int, default=64)
     parser.add_argument("--batch-size", type=int, default=8)
     parser.add_argument("--max-side", type=int, default=1280)
+    parser.add_argument("--output", type=Path, default=OUTPUT)
     args = parser.parse_args()
 
     if args.stride < 1 or args.batch_size < 1 or args.max_side < 0:
@@ -219,7 +220,7 @@ def main():
 
     model = load_model(checkpoint_path, device)
     xs, ys, grid, dense = sliding_window(model, image, device, args.stride, args.batch_size)
-    save_results(image, xs, ys, grid, dense, OUTPUT)
+    save_results(image, xs, ys, grid, dense, args.output)
 
 
 if __name__ == "__main__":
