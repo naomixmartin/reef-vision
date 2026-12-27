@@ -46,7 +46,7 @@ def find_checkpoint():
 
 
 def find_test_image():
-    index_path = ROOT / "data/processed/coralnet/packaged/patch_index.csv"
+    index_path = Path("/content/coralnet/packaged/patch_index.csv")
     if not index_path.exists():
         raise FileNotFoundError("Missing patch_index.csv. Specify --image.")
 
@@ -257,10 +257,16 @@ def main():
             print("\nClass counts:")
             print(annotations["class"].value_counts().to_string())
 
+    original_width, original_height = image.size
+
     if args.max_side and max(image.size) > args.max_side:
         scale = args.max_side / max(image.size)
         size = tuple(max(224, round(dim * scale)) for dim in image.size)
         image = image.resize(size, Image.Resampling.BILINEAR)
+
+    if annotations is not None:
+        annotations["x"] = annotations["column"] * image.width / original_width
+        annotations["y"] = annotations["row"] * image.height / original_height
 
     print(f"Inference dimensions: {image.size}")
 
