@@ -63,7 +63,7 @@ flowchart LR
 
 The core registration and complexity algorithms are implemented in Python/NumPy, with SciPy, Open3D and Shapely supporting geometric operations.
 
-### Registration validation — C5
+### Registration validation: Reef C5
 
 Three 3D reconstructions of reef C5, captured in 2019, 2020, and 2022, were registered across three year pairs: 2020 → 2019, 2022 → 2019, and 2022 → 2020. The custom RANSAC implementation was benchmarked against Open3D RANSAC to compare alignment accuracy and computational efficiency.
 
@@ -126,8 +126,6 @@ While C3 and C4 experienced the greatest reductions in rugosity and fractal dime
 *Temporal evolution of structural complexity in C1. Fractal dimension and rugosity exhibit substantial recovery by 2022, despite negligible net surface area recovery, while normal dispersion partially returns toward its pre-storm value.*
 
 These findings illustrate the complementary roles of spatial change detection and complexity analysis. Structural complexity measurements capture geometric changes that would otherwise be overlooked by surface area measurements alone. The observed trends are consistent with the general loss-and-recovery pattern reported in the [original reef study](https://doi.org/10.1016/j.scitotenv.2023.164629).
-
-**Limitations:** unmatched geometry can arise from physical damage, growth, sediment displacement, differences in reconstruction coverage, or residual alignment error. No independent ground-truth temporal transformations are available. The measurements therefore describe geometric change, not confirmed biological loss or growth.
 
 ### Findings and limitations
 
@@ -212,7 +210,7 @@ Qualitative analysis revealed differences in how CLS and center-pooled models di
 These visualizations provide insight into the models' internal computations but do not establish that individual highlighted regions causally determine their predictions. More examples of these visualizations can be found [here](results/bleaching/interpretability_center/).
 
 ### Findings and Limitations
-Center-token pooling achieved the strongest bleaching classification performance, despite nearly identical validation macro F1 to CLS pooling, while stronger color augmentation did not consistently improve generalization. Limitations include class imbalance, relatively few held-out bleached annotations, potential domain shifts across survey sites, and ambiguity between healthy, pale, and partially bleached coral. Repeated comparisons on the same test set also limit confidence in small performance differences. Additionally, the full-image bleaching maps are interpolated patch-level predictions rather than validated pixel-level segmentation, so their boundaries and estimated spatial coverage should be interpreted cautiously. Overall, the results demonstrate the potential of fine-tuned vision transformers for point-centered coral bleaching classification and qualitative spatial mapping.
+Center-token pooling achieved the strongest bleaching classification performance, despite nearly identical validation macro F1 to CLS pooling, while stronger color augmentation did not consistently improve generalization. Limitations include class imbalance, relatively few held-out bleached annotations, potential domain shifts across survey sites, and ambiguity between healthy, pale, and partially bleached coral.
 
 ## Phase 3: Full-resolution spatial bleaching mapping
 
@@ -238,9 +236,9 @@ Additional examples demonstrate different reef conditions:
 
 | Photograph | Description | Visualization |
 | --- | --- | --- |
-| KUR-B008_2019_14 | Healthy and bleached coral contrast | [View](results/bleaching/KUR-B008_2019_14_bleaching_heatmap.png) |
-| KUR-B008_2019_11 | Mixed coral and substrate regions | [View](results/bleaching/KUR-B008_2019_11_bleaching_heatmap.png) |
-| OAH-B3029_2019_26 | Minimal predicted bleaching | [View](results/bleaching/OAH-B3029_2019_26_bleaching_heatmap.png) |
+| KUR-B008_2019_14 | Healthy and bleached coral contrast | [View](results/bleaching/heatmaps/KUR-B008_2019_14_bleaching_heatmap.png) |
+| KUR-B008_2019_11 | Mixed coral and substrate regions | [View](results/bleaching/heatmaps/KUR-B008_2019_11_bleaching_heatmap.png) |
+| OAH-B3029_2019_26 | Minimal predicted bleaching | [View](results/bleaching/heatmaps/OAH-B3029_2019_26_bleaching_heatmap.png) |
 
 #### Sliding-window inference efficiency
 
@@ -259,4 +257,4 @@ Processing times include model initialization, checkpoint loading, inference, vi
 
 ### Findings and Limitations
 
-Sliding-window inference successfully extended the point-centered DINOv3 classifier to full-resolution spatial bleaching maps across 20 NOAA photographs, producing visually coherent bleaching predictions without additional segmentation training. The maps rely on interpolated patch-level probabilities rather than pixel-level predictions, so boundaries may not accurately represent individual coral colonies or bleaching extent. Predictions may also be affected by mixed-class patches, visually similar pale substrate, and variations in underwater lighting. Without dense ground-truth segmentation masks, spatial accuracy and bleaching coverage cannot be quantitatively validated, making these maps qualitative estimates rather than precise measurements of coral bleaching.
+Sliding-window inference successfully extended the point-centered DINOv3 classifier to full-resolution spatial bleaching maps across 20 NOAA photographs, producing visually coherent bleaching predictions without additional segmentation training. The maps rely on interpolated patch-level probabilities rather than pixel-level predictions, so boundaries may not accurately represent individual coral colonies or bleaching extent. Predictions may also be affected by mixed-class patches, visually similar pale substrate, and variations in underwater lighting. Without dense ground-truth segmentation masks, spatial accuracy and bleaching coverage cannot be quantitatively validated, making these maps qualitative estimates rather than precise measurements of coral bleaching. Overall, the results demonstrate the potential of fine-tuned vision transformers for point-centered coral bleaching classification and qualitative spatial mapping.
