@@ -5,11 +5,11 @@
 ReefVision is a multi-phase coral reef monitoring project that combines temporal 3D reconstruction analysis, deep learning-based coral bleaching classification, and full-image spatial bleaching mapping. The project investigates both structural reef change and biological reef health, with an emphasis on building practical computer vision tools for underwater imagery.
 
 <p align="center">
-  <img src="results/bleaching/MAI-B2504_2019_08_bleaching_heatmap.png" width="85%" alt="Spatial bleaching map for MAI-B2504">
+  <img src="results/bleaching/heatmaps/MAI-B2504_2019_08_bleaching_heatmap.png" width="85%" alt="Spatial bleaching map for MAI-B2504">
 </p>
 
 <p align="center">
-  <img src="results/bleaching/MAI-B2466_2019_06_bleaching_heatmap.png" width="85%" alt="Spatial bleaching map for MAI-B2466">
+  <img src="results/bleaching/heatmaps/MAI-B2466_2019_06_bleaching_heatmap.png" width="85%" alt="Spatial bleaching map for MAI-B2466">
 </p>
 
 <p align="center">
