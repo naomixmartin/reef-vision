@@ -1,0 +1,17 @@
+source_split,annotation_id,example_group,split,shard,member,image,site,row,column,label,class,machine_label,date,latitude,longitude
+test,1282,baseline_correct_bleached,test,test/test-0005.tar,test-0001282.png,OAH-B3081_2019_14.JPG,OAH-B3081,256,2550,*CORAL_BL,bleached,*CORAL_BL,10/8/2019,21.58154,-157.85832
+test,1272,baseline_correct_bleached,test,test/test-0005.tar,test-0001272.png,MAI-B4026_2019_21.JPG,MAI-B4026,411,1309,*CORAL_BL,bleached,*CORAL_BL,10/25/2019,20.7093,-156.44833
+test,1220,baseline_correct_bleached,test,test/test-0003.tar,test-0001220.png,MAI-B2516_2019_30.JPG,MAI-B2516,3350,5125,*CORAL_BL,bleached,*CORAL_BL,10/15/2019,20.78788,-156.57179
+test,1252,baseline_correct_bleached,test,test/test-0004.tar,test-0001252.png,MAI-B4026_2019_07.JPG,MAI-B4026,2073,1694,*CORAL_BL,bleached,*CORAL_BL,10/25/2019,20.7093,-156.44833
+test,1105,baseline_missed_center_correct,test,test/test-0005.tar,test-0001105.png,MAI-B4026_2019_19.JPG,MAI-B4026,221,4695,*CORAL_BL,bleached,*UNK,10/25/2019,20.7093,-156.44833
+test,1049,baseline_missed_center_correct,test,test/test-0002.tar,test-0001049.png,MAI-B2466_2019_11.JPG,MAI-B2466,1539,369,*CORAL_BL,bleached,*CORAL,10/25/2019,20.72856,-156.46338
+test,1060,baseline_missed_center_correct,test,test/test-0004.tar,test-0001060.png,MAI-B4003_2019_09.JPG,MAI-B4003,1559,3816,*CORAL_BL,bleached,*CORAL,10/17/2019,20.955165,-156.688059
+test,1130,baseline_missed_center_correct,test,test/test-0002.tar,test-0001130.png,LAN-B1814_2019_27.JPG,LAN-B1814,2885,1156,*CORAL_BL,bleached,*CORAL_BL,11/14/2019,20.85438,-156.82037
+test,1243,baseline_missed_center_correct,test,test/test-0004.tar,test-0001243.png,MAI-B4021_2019_27.JPG,MAI-B4021,2278,4505,*CORAL_BL,bleached,*CORAL_BL,10/24/2019,20.70448,-156.447632
+test,1051,baseline_missed_center_correct,test,test/test-0002.tar,test-0001051.png,MAI-B2466_2019_16.JPG,MAI-B2466,1744,3036,*CORAL_BL,bleached,*CORAL,10/25/2019,20.72856,-156.46338
+test,1087,baseline_missed_center_correct,test,test/test-0005.tar,test-0001087.png,OAH-B3081_2019_14.JPG,OAH-B3081,2548,1934,*CORAL_BL,bleached,*CORAL,10/8/2019,21.58154,-157.85832
+test,1177,baseline_missed_center_correct,test,test/test-0003.tar,test-0001177.png,MAI-B2502_2019_23.JPG,MAI-B2502,2706,658,*CORAL_BL,bleached,*CORAL_BL,10/14/2019,20.80379,-156.61546
+test,1042,center_missed_bleached,test,test/test-0001.tar,test-0001042.png,LAN-B1814_2019_12.JPG,LAN-B1814,1928,968,*CORAL_BL,bleached,*CORAL,11/14/2019,20.85438,-156.82037
+test,1091,center_missed_bleached,test,test/test-0006.tar,test-0001091.png,OAH-B3104_2019_27.JPG,OAH-B3104,4246,2144,*CORAL_BL,bleached,*CORAL,10/8/2019,21.52513,-157.82239
+test,1156,center_missed_bleached,test,test/test-0002.tar,test-0001156.png,MAI-B2466_2019_17.JPG,MAI-B2466,1872,1490,*CORAL_BL,bleached,*CORAL_BL,10/25/2019,20.72856,-156.46338
+test,1034,center_missed_bleached,test,test/test-0000.tar,test-0001034.png,HAW-B4313_2019_02.JPG,HAW-B4313,3013,3947,*CORAL_BL,bleached,*CORAL,10/18/2019,19.31344,-155.88832
