@@ -1,6 +1,6 @@
 # ReefVision
 
-Computer vision and 3D geometric analysis for monitoring coral reef health over time.
+### Computer vision and 3D geometric analysis for monitoring coral reef health over time.
 
 ReefVision is a multi-phase coral reef monitoring project that combines temporal 3D reconstruction analysis, deep learning-based coral bleaching classification, and full-image spatial bleaching mapping. The project investigates both structural reef change and biological reef health, with an emphasis on building practical computer vision tools for underwater imagery.
 
@@ -24,11 +24,9 @@ Top: DINOv3 spatial coral bleaching predictions. Bottom: 3D structural change de
 
 ReefVision currently consists of three implemented components:
 
-| Phase | Objective | 
-| --- | --- |
-| 1 | 3D registration, structural change detection, and structural complexity analysis |
-| 2 | Image-based coral bleaching classification using CNNs and vision transformers  |
-| 3 | Full-resolution spatial bleaching mapping via sliding-window inference  |
+- **Phase 1:** 3D registration, structural change detection, and structural complexity analysis
+- **Phase 2:** Image-based coral bleaching classification using CNNs and vision transformers 
+- **Phase 3:** Full-resolution spatial bleaching mapping via sliding-window inference
 
 ### Highlights
 
@@ -39,15 +37,6 @@ ReefVision currently consists of three implemented components:
 - Extended the patch classifier to produce segmentation-like spatial bleaching heatmaps on full-resolution reef photographs using overlapping sliding-window inference
 - Evaluated model behavior through augmentation ablations, pooling comparisons, and Grad-CAM / attention-based visualizations
 
-### Repository structure
-
-- **Phase 1:** temporal 3D reef geometry, change quantification, and complexity analysis
-- **Phase 2:** point-centered bleaching classification and model comparison
-- **Phase 3:** full-image spatial bleaching visualization using the best trained classifier
-
-### Current scope
-
-This repository focuses on **computer vision methods for coral reef monitoring**. Earlier exploratory environmental analysis was archived and is not part of the main project narrative.
 ## Phase 1 — 3D structural change detection
 
 The pipeline analyzes five coral reefs (C1–C5) from the [Reefs4D dataset](https://zenodo.org/records/14616671), reconstructed from underwater imagery in Eilat, Israel, before a major storm (2019), after the storm (2020), and during recovery (2022).
@@ -76,21 +65,21 @@ The core registration and complexity algorithms are implemented in Python/NumPy,
 
 ### Registration validation — C5
 
-C5 was the initial development and validation reef. The following controlled temporal registration benchmark compares the custom coarse RANSAC implementation with Open3D RANSAC.
+Three 3D reconstructions of reef C5, captured in 2019, 2020, and 2022, were registered across three year pairs: 2020 → 2019, 2022 → 2019, and 2022 → 2020. The custom RANSAC implementation was benchmarked against Open3D RANSAC to compare alignment accuracy and computational efficiency.
 
-| Survey pair | Custom alignment RMSE | Open3D alignment RMSE | Custom RMSE reduction from initial alignment |
-| --- | ---: | ---: | ---: |
-| 2020 → 2019 | 0.04750 | 0.05175 | 65.0% |
-| 2022 → 2019 | 0.03183 | 0.03271 | 78.0% |
-| 2022 → 2020 | 0.03399 | 0.03551 | 32.7% |
+| Survey pair | Custom RMSE | Open3D RMSE | Custom time (s) | Open3D time (s) |
+| --- | ---: | ---: | ---: | ---: | 
+| 2020 → 2019 | 0.04750 | 0.05175 | 0.0892 | 0.2582 | 
+| 2022 → 2019 | 0.03183 | 0.03271 | 0.1297 | 0.2728 | 
+| 2022 → 2020 | 0.03399 | 0.03551 | 0.1486 | 0.2660 |
 
-The custom RANSAC stage was approximately **2.2× faster on average** (0.123 s vs. 0.266 s) in this benchmark, while achieving lower alignment RMSE for all three pairs. This comparison concerns the RANSAC stage, not total pipeline runtime.
+The custom RANSAC algorithm was ~2.2× faster on average than the Open3D algorithm, while achieving lower alignment RMSE for all three pairs. 
 
 <p align="center">
   <img src="results/geometry/registration/C5/figures/2020_to_2019_residuals.png" width="760" alt="C5 bidirectional registration residuals after ICP">
 </p>
 
-*Final alignment residuals for C5, 2020 versus 2019. Blue indicates closely aligned surfaces, while warmer colors indicate larger geometric discrepancies. Most of the substantial discrepancies are concentrated around the seabed, with strong alignment across the main reef structure. Residuals reflect actual structural changes as well as registration and reconstruction uncertainty.*
+*Final alignment residuals for C5, 2020 versus 2019. Cool colors indicate closely aligned surfaces, while warm colors indicate larger geometric discrepancies. Most of the substantial discrepancies are concentrated around the seabed, with strong alignment across the main reef structure. Residuals reflect actual structural changes as well as registration and reconstruction uncertainty.*
 
 The same pipeline was applied to all five reefs (15 meshes, 10 reference-frame registrations). All ten registrations were reviewed and accepted using geometric diagnostics and visual inspection. Registration quality varied across reefs, with larger residuals generally associated with substantial structural changes between survey years. For the more severely changed C1 reef, hyperparameter and region-restricted registration experiments found little improvement over the original solution, while approximately 85% of squared residual error was concentrated in the lower reef region.
 
@@ -164,8 +153,8 @@ The dataset is strongly imbalanced toward the *other* class. Of the 38,872 train
 The classification pipeline uses pretrained convolutional and vision transformer backbones, followed by task-specific fine-tuning.
 
 - **CNN baselines:** EfficientNet-B0 was fine-tuned directly on the NOAA annotations. A separate experiment pretrained EfficientNet-B0 on ReefNet data before fine-tuning on NOAA.
-- **DINOv3:** DINOv3 Small (ViT-S/16, approximately 21.6M parameters) was fully fine-tuned with a three-class linear classification head. The model processes 224 × 224 patches as a 14 × 14 grid of spatial tokens.
-- **Spatial pooling:** Standard CLS-token classification was compared with center-token pooling, which averages the final feature vectors of the four central spatial tokens. The motivation for center pooling was to explicitly anchor classification to the annotation location while preserving global context through self-attention.
+- **DINOv3:** DINOv3 Small (ViT-S/16, approximately 21.6M parameters) was fully fine-tuned with a three-class linear classification head. The model processes 224 × 224 patches as a 14 × 14 grid of spatial tokens. 
+- **Spatial pooling:** Because NOAA annotations identify a specific point rather than the entire image, the classifier must identify the coral or substrate at the center of each patch, even when surrounding regions contain different classes. Standard CLS-token pooling produces a global image representation that may emphasize surrounding features rather than the annotated target. To address this, center-token pooling was introduced, averaging the four central spatial tokens to emphasize the annotation location while retaining contextual information through transformer self-attention. Both approaches were evaluated to test whether spatially targeted pooling improves bleaching classification.
 - **Class imbalance:** Rotating majority-class undersampling retains all healthy (5,639) and bleached (3,921) training annotations while randomly selecting 5,639 *other* annotations per epoch. This produces 15,199 samples per epoch, exposes the model to different majority-class examples over training, and avoids permanently discarding most of the dataset. Validation and test distributions remain unchanged to reflect the original class frequencies.
 - **Color augmentation:** Standard brightness, contrast, saturation, flip, and rotation augmentations were applied, and later compared with stronger saturation perturbations and independent RGB-channel gain adjustments to test robustness to underwater color variability.
 
@@ -200,24 +189,24 @@ Subsequent ablations examined the independent and combined effects of pooling st
 
 *Comparison of DINOv3 configurations and CoralNet. Left: training, validation, and test macro F1. Right: per-class test accuracy. CoralNet results are shown for reference; its training conditions differ from ReefVision.*
 
-The best-performing configuration, **DINOv3 with center-token pooling and original augmentations**, achieved 96.50% test accuracy, 84.94% macro F1, and 70.34% bleached-class F1. It correctly detected 185 of 271 bleached annotations, compared with 175 for the original CLS model. For reference, CoralNet's predictions on the same annotations achieved 84.76% macro F1 and 70.48% bleached recall. This is not a strictly equivalent training comparison: CoralNet uses a shared feature extractor with source-specific classification trained using annotations from its own sources, whereas ReefVision evaluates on held-out sites.
+The best-performing configuration, **DINOv3 with center-token pooling and original augmentations**, achieved 96.50% test accuracy, 84.94% macro F1, and 70.34% bleached-class F1. For reference, CoralNet's predictions on the same annotations achieved 84.76% macro F1 and 70.48% bleached recall.
 
-### Model interpretability
+### Visualizing Model Attention and Spatial Attribution 
 
 To investigate how pooling affects classification, Grad-CAM-style token attribution and transformer attention maps were generated for matched test patches, including correct predictions, errors shared between models, and misclassifications corrected by center pooling.
 
 - **Grad-CAM:** Class-specific gradients at the penultimate transformer layer estimate which spatial features provide positive evidence for healthy and bleached predictions.
-- **Self-attention:** Final-layer attention maps visualize how the CLS token or four central spatial tokens aggregate information from other image patches.
+- **Self-attention:** Final-layer attention maps visualize how the CLS token or the four central spatial tokens aggregate information from other image patches.
 
 <p align="center">
-  <img src="results/bleaching/figures/example_07_test_1060.png" width="950" alt="Comparison of healthy and bleached Grad-CAM maps and transformer attention for CLS and center-pooled DINOv3">
+  <img src="results/bleaching/interpretability_center/example_07_test_1060.png" width="950" alt="Comparison of healthy and bleached Grad-CAM maps and transformer attention for CLS and center-pooled DINOv3">
 </p>
 
 *Example of a bleached annotation misclassified as healthy by CLS pooling but correctly identified by center pooling. Class-specific Grad-CAM maps highlight differences in spatial evidence for healthy and bleached predictions, while attention maps illustrate how each pooling strategy aggregates spatial information. Yellow markers indicate the annotation center and a 64 × 64 reference region.*
 
 Qualitative analysis revealed that models sometimes emphasized darker or surrounding coral regions when predicting healthy for bleached annotations. Center pooling corrected several such errors and produced different spatial attribution patterns. The CLS token also frequently exhibited concentrated attention near the annotation center. One hypothesis is that, because center pooling directly extracts features from the annotation region, its attention mechanism can focus on gathering additional contextual information from surrounding patches. In contrast, CLS pooling may need to allocate more attention to locating the annotated region itself. This could help explain the observed performance differences, although attention visualizations alone cannot establish this mechanism.
 
-These visualizations provide insight into the models' internal computations but do not establish that individual highlighted regions causally determine their predictions.
+These visualizations provide insight into the models' internal computations but do not establish that individual highlighted regions causally determine their predictions. More examples of these visualizations can be found [here](results/bleaching/interpretability_center/).
 
 
 ### Full-resolution spatial bleaching mapping
@@ -229,13 +218,13 @@ To extend point-level classification to entire reef photographs, the best-perfor
 The following examples illustrate the model's ability to localize bleaching patterns across underwater reef photographs.
 
 <p align="center">
-  <img src="results/bleaching/MAI-B2504_2019_08_bleaching_heatmap.png" width="850" alt="Coral bleaching heatmap showing extensive pale coral regions">
+  <img src="results/bleaching/heatmaps/MAI-B2504_2019_08_bleaching_heatmap.png" width="850" alt="Coral bleaching heatmap showing extensive pale coral regions">
 </p>
 
 *Example 1 — Extensive bleaching: Predicted bleaching regions correspond visually to prominent pale coral structures in the photograph.*
 
 <p align="center">
-  <img src="results/bleaching/MAI-B2466_2019_06_bleaching_heatmap.png" width="850" alt="Localized bleaching predictions">
+  <img src="results/bleaching/heatmaps/MAI-B2466_2019_06_bleaching_heatmap.png" width="850" alt="Localized bleaching predictions">
 </p>
 
 *Example 2 — Spatial localization: The model distinguishes several bleached-looking coral structures from surrounding substrate.*
