@@ -37,7 +37,7 @@ ReefVision currently consists of three implemented components:
 - Extended the patch classifier to produce segmentation-like spatial bleaching heatmaps on full-resolution reef photographs using overlapping sliding-window inference
 - Evaluated model behavior through augmentation ablations, pooling comparisons, and Grad-CAM / attention-based visualizations
 
-## Phase 1 — 3D structural change detection
+## Phase 1: 3D structural change detection
 
 The pipeline analyzes five coral reefs (C1–C5) from the [Reefs4D dataset](https://zenodo.org/records/14616671), reconstructed from underwater imagery in Eilat, Israel, before a major storm (2019), after the storm (2020), and during recovery (2022).
 
@@ -129,8 +129,11 @@ These findings illustrate the complementary roles of spatial change detection an
 
 **Limitations:** unmatched geometry can arise from physical damage, growth, sediment displacement, differences in reconstruction coverage, or residual alignment error. No independent ground-truth temporal transformations are available. The measurements therefore describe geometric change, not confirmed biological loss or growth.
 
+### Findings and limitations
 
-## Phase 2 — Coral bleaching classification
+All five reefs exhibited reductions in surface area, fractal dimension, and rugosity following the 2020 storm, with varying degrees of recovery by 2022. C3 experienced the greatest surface area loss (49.1%), while C5 recovered approximately 55% of its initial surface area loss. Notably, C1 recovered 89% of its fractal dimension decrease and 81% of its rugosity decrease despite negligible surface area recovery, demonstrating that geometric complexity captures structural changes beyond overall surface area. Registration was challenging for heavily altered reefs; in C1, approximately 85% of squared alignment residual error was concentrated in the lower reef region, and additional registration experiments yielded little improvement. Limitations include incomplete reconstruction coverage, sensitivity to change-detection thresholds, and the difficulty of distinguishing genuine structural changes from sediment movement or reconstruction artifacts. Without independent ground-truth transformations or biological annotations, these results characterize geometric change rather than confirmed coral damage or regrowth.
+
+## Phase 2: Coral bleaching classification
 
 This phase develops an image-based classifier to identify healthy coral, bleached coral, and other benthic material from underwater survey imagery. Unlike whole-image classification, the task is point-centered: each prediction describes the coral or substrate at a specific annotated location, requiring the model to distinguish the target region from surrounding reef structures.
 
@@ -193,7 +196,7 @@ The best-performing configuration, **DINOv3 with center-token pooling and origin
 
 ### Visualizing Model Attention and Spatial Attribution 
 
-To investigate how pooling affects classification, Grad-CAM-style token attribution and transformer attention maps were generated for matched test patches, including correct predictions, errors shared between models, and misclassifications corrected by center pooling.
+To investigate the effect of spatial pooling, class-specific Grad-CAM attribution and transformer attention maps were compared across CLS and center-pooled DINOv3 models. These visualizations revealed differences in how the models emphasize annotated regions and surrounding context, providing qualitative insight into the observed improvements in bleaching classification.
 
 - **Grad-CAM:** Class-specific gradients at the penultimate transformer layer estimate which spatial features provide positive evidence for healthy and bleached predictions.
 - **Self-attention:** Final-layer attention maps visualize how the CLS token or the four central spatial tokens aggregate information from other image patches.
@@ -204,16 +207,18 @@ To investigate how pooling affects classification, Grad-CAM-style token attribut
 
 *Example of a bleached annotation misclassified as healthy by CLS pooling but correctly identified by center pooling. Class-specific Grad-CAM maps highlight differences in spatial evidence for healthy and bleached predictions, while attention maps illustrate how each pooling strategy aggregates spatial information. Yellow markers indicate the annotation center and a 64 × 64 reference region.*
 
-Qualitative analysis revealed that models sometimes emphasized darker or surrounding coral regions when predicting healthy for bleached annotations. Center pooling corrected several such errors and produced different spatial attribution patterns. The CLS token also frequently exhibited concentrated attention near the annotation center. One hypothesis is that, because center pooling directly extracts features from the annotation region, its attention mechanism can focus on gathering additional contextual information from surrounding patches. In contrast, CLS pooling may need to allocate more attention to locating the annotated region itself. This could help explain the observed performance differences, although attention visualizations alone cannot establish this mechanism.
+Qualitative analysis revealed differences in how CLS and center-pooled models distributed attention across coral patches.  Grad-CAM attribution patterns were often similar between the two models, suggesting that both relied on similar spatial evidence despite differences in attention distribution. CLS-token attention was frequently concentrated near the annotation center, whereas center-token attention was often more spatially distributed across surrounding regions. One hypothesis is that, because center pooling directly extracts features from the annotated region, its attention mechanism can focus on gathering additional contextual information from surrounding patches. In contrast, CLS pooling may need to allocate more attention to locating the annotated region itself. This could help explain the observed improvements in bleaching classification, although these visualizations alone cannot establish the underlying mechanism.
 
 These visualizations provide insight into the models' internal computations but do not establish that individual highlighted regions causally determine their predictions. More examples of these visualizations can be found [here](results/bleaching/interpretability_center/).
 
+### Findings and Limitations
+Center-token pooling achieved the strongest bleaching classification performance, despite nearly identical validation macro F1 to CLS pooling, while stronger color augmentation did not consistently improve generalization. Limitations include class imbalance, relatively few held-out bleached annotations, potential domain shifts across survey sites, and ambiguity between healthy, pale, and partially bleached coral. Repeated comparisons on the same test set also limit confidence in small performance differences. Additionally, the full-image bleaching maps are interpolated patch-level predictions rather than validated pixel-level segmentation, so their boundaries and estimated spatial coverage should be interpreted cautiously. Overall, the results demonstrate the potential of fine-tuned vision transformers for point-centered coral bleaching classification and qualitative spatial mapping.
 
-### Full-resolution spatial bleaching mapping
+## Phase 3: Full-resolution spatial bleaching mapping
 
 To extend point-level classification to entire reef photographs, the best-performing DINOv3 Small model (center-token pooling, original augmentation) was applied using overlapping sliding-window inference. Each 224 × 224 image patch is classified as healthy coral, bleached coral, or other. Predictions are generated across the original-resolution photograph and spatially interpolated to produce a class prediction map and continuous bleaching-probability heatmap. Unlike a supervised segmentation model, this approach produces segmentation-like visualizations without additional training or pixel-level annotations.
 
-#### Qualitative results
+### Qualitative results
 
 The following examples illustrate the model's ability to localize bleaching patterns across underwater reef photographs.
 
@@ -248,23 +253,10 @@ A stride-size experiment examined the tradeoff between computational efficiency 
 | Mean processing time | 43.52 s | 27.84 s |
 | Processing-time range | 42.17–47.38 s | 26.12–28.90 s |
 
-Increasing stride from 64 to 128 reduced the number of patch predictions by 75.1% and decreased average end-to-end processing time by 36.0%, corresponding to a 1.56× speedup. However, the larger stride produced coarser spatial sampling, with some loss of visual detail in class boundaries and localized bleaching patterns. **Stride 64 was therefore retained for the final heatmaps**, prioritizing spatial detail over processing speed.
+Increasing stride from 64 to 128 reduced the number of patch predictions by 75.1% and decreased average end-to-end processing time by 36.0%, corresponding to a 1.56× speedup. However, the larger stride produced coarser spatial sampling, with some loss of visual detail in class boundaries and localized bleaching patterns. Stride 64 was therefore retained for the final heatmaps, prioritizing spatial detail over processing speed.
 
 Processing times include model initialization, checkpoint loading, inference, visualization, and output generation, rather than GPU inference alone. The measurements were collected on a Google Colab NVIDIA Tesla T4 GPU.
 
-#### Limitations
+### Findings and Limitations
 
-The resulting maps are interpolated predictions from a patch classifier, not true pixel-level semantic segmentation. Their boundaries do not necessarily correspond to individual coral colonies or accurately measured bleaching areas.
-
-Although the underlying classifier was evaluated on 9,860 held-out annotated patches, dense spatial predictions were not independently validated against pixel-level segmentation masks. NOAA provides sparse point annotations, limiting direct quantitative evaluation of spatial boundaries.
-
-Nevertheless, the results demonstrate how a fine-tuned point-level vision transformer can be extended to visualize the approximate spatial distribution of coral bleaching across full-resolution survey imagery without additional segmentation training.
-
-
-### Findings and limitations
-
-Center-token pooling produced the strongest observed bleaching classification performance, despite nearly identical validation macro F1 to the original CLS model. Stronger color augmentation did not consistently improve test generalization, suggesting that increased color invariance alone is insufficient to address difficult bleaching examples.
-
-The principal limitations are the small number of held-out bleached annotations, strong class imbalance, potential domain shifts between survey sites, and ambiguity in visually distinguishing healthy, pale, and partially bleached tissue. Repeated exploratory comparisons on the same test set also limit the strength of conclusions about small performance differences.
-
-These findings establish a transformer-based baseline for future work on underwater image enhancement, generalization across survey conditions, and bleaching detection in challenging visual environments.
+Sliding-window inference successfully extended the point-centered DINOv3 classifier to full-resolution spatial bleaching maps across 20 NOAA photographs, producing visually coherent bleaching predictions without additional segmentation training. The maps rely on interpolated patch-level probabilities rather than pixel-level predictions, so boundaries may not accurately represent individual coral colonies or bleaching extent. Predictions may also be affected by mixed-class patches, visually similar pale substrate, and variations in underwater lighting. Without dense ground-truth segmentation masks, spatial accuracy and bleaching coverage cannot be quantitatively validated, making these maps qualitative estimates rather than precise measurements of coral bleaching.
